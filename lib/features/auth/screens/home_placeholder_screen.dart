@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import '../../schedule/screens/schedule_screen.dart';
 import '../../../services/auth_service.dart';
 
 /// Halaman sementara setelah login.
@@ -30,10 +30,35 @@ class HomePlaceholderScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: () => auth.signOut(),
-                icon: const Icon(Icons.logout),
-                label: const Text('Logout'),
+               // Tombol sementara untuk membuka fitur Schedule
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ScheduleScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.calendar_month),
+                  label: const Text('Lihat Jadwal'),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => auth.signOut(),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Logout'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.redAccent,
+                  ),
+                ),
               ),
             ],
           ),
