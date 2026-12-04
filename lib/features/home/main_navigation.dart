@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_screen.dart';
-// import 'more_screen.dart';
+import 'screens/more_screen.dart';
 
 // TODO (Checkpoint 2/3): ganti placeholder dengan layar asli teman:
 // import '../tasks/tasks_screen.dart';       // Orang 3
@@ -42,7 +42,7 @@ class _MainNavigationState extends State<MainNavigation> {
       const _PlaceholderPage(title: 'Tugas'), // TODO: const TasksScreen()
       const _PlaceholderPage(title: 'Jadwal'), // TODO: const ScheduleScreen()
       const _PlaceholderPage(title: 'Timer'), // TODO: const TimerScreen()
-      // const MoreScreen(),
+      const MoreScreen(),
     ];
 
     return Scaffold(
