@@ -1,3 +1,5 @@
+import '../../notes/screens/notes_screen.dart';
+
 import 'package:flutter/material.dart';
 
 // TODO (Checkpoint 2/3): ganti placeholder dengan layar asli teman:
@@ -24,7 +26,7 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.sticky_note_2_outlined,
             title: 'Catatan Belajar',
             subtitle: 'Rangkuman materi per mata kuliah',
-            onTap: () => _open(context, const _ComingSoon(title: 'Catatan')),
+            onTap: () => _open(context, const NotesScreen()),
             // TODO: () => _open(context, const NotesScreen()),
           ),
           _MenuTile(
