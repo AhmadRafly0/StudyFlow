@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:studyflow/core/constants/app_constants.dart';
+import 'package:studyflow/features/home/main_navigation.dart';
 import 'package:studyflow/features/timer/providers/session_provider.dart';
 import 'package:studyflow/features/timer/screens/timer_screen.dart';
 import 'package:studyflow/models/session_model.dart';
@@ -101,6 +102,55 @@ void main() {
 
       // Bersihkan tree agar provider + ticker di-dispose (tidak ada pending
       // timer yang menggagalkan test).
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'MainNavigation menampilkan TimerScreen di tab Timer dan menjaga state saat pindah tab',
+    (tester) async {
+      final fake = _FakeSessionProvider();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SessionProvider>.value(
+          value: fake,
+          child: const MaterialApp(home: MainNavigation()),
+        ),
+      );
+      await tester.pump();
+
+      // Buka tab Timer lewat bottom navigation bar.
+      await tester.tap(find.text('Timer'));
+      await tester.pump();
+
+      expect(find.text('Layar Timer sedang dikerjakan'), findsNothing);
+      expect(find.text('Timer Belajar').hitTestable(), findsOneWidget);
+      expect(find.text('25:00').hitTestable(), findsOneWidget);
+      expect(find.text('Mulai').hitTestable(), findsOneWidget);
+
+      // Jalankan timer lalu berpindah ke tab Lainnya dan kembali ke Timer.
+      await tester.tap(find.text('Mulai'));
+      await tester.pump();
+
+      await tester.tap(find.text('Lainnya'));
+      await tester.pump();
+      expect(find.text('Catatan Belajar').hitTestable(), findsOneWidget);
+      expect(find.text('Timer Belajar').hitTestable(), findsNothing);
+
+      await tester.tap(find.text('Timer'));
+      await tester.pump();
+      expect(find.text('Timer Belajar').hitTestable(), findsOneWidget);
+
+      // State timer tetap berjalan (tidak ter-reset saat berpindah tab).
+      final startButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Mulai'),
+      );
+      final pauseButton = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Jeda'),
+      );
+      expect(startButton.onPressed, isNull);
+      expect(pauseButton.onPressed, isNotNull);
+
+      // Bersihkan tree agar provider + ticker di-dispose.
       await tester.pumpWidget(const SizedBox());
     },
   );
