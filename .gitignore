@@ -30,7 +30,9 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-/build/
+# `/build` (tanpa trailing slash) juga mengabaikan symlink `build`,
+# bukan hanya direktori — dipakai workaround ecryptfs di android/build.gradle.kts.
+/build
 /coverage/
 
 # Symbolication related
@@ -46,3 +48,18 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Platform folders for targets this project does not build.
+# StudyFlow targets Android only (developed with Android Studio on Linux).
+# To re-enable one later: `flutter create . --platforms=<name>`,
+# then delete the matching line below.
+/ios/
+/linux/
+/macos/
+/web/
+/windows/
+
+# Signing secrets — never commit
+key.properties
+*.jks
+*.keystore

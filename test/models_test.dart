@@ -34,5 +34,37 @@ void main() {
     final session = SessionModel(id: 'x', date: DateTime(2026), durationMinutes: 25);
     expect(session.toMap(), containsPair('taskId', ''));
     expect(session.toMap(), containsPair('durationMinutes', 25));
+    // Default saat sesi baru dihentikan: judul 'Untitled', startTime = date,
+    // durationSeconds diturunkan dari durationMinutes.
+    expect(session.title, 'Untitled');
+    expect(session.startTime, session.date);
+    expect(session.durationSeconds, 25 * 60);
+
+    final full = SessionModel(
+      id: 'y',
+      title: 'PKB',
+      startTime: DateTime(2026, 5, 1, 8, 0, 0),
+      date: DateTime(2026, 5, 1, 8, 25, 30),
+      durationSeconds: 1530,
+      durationMinutes: 25,
+    );
+    final fullMap = full.toMap();
+    expect(
+      fullMap.keys,
+      containsAll([
+        'title',
+        'startTime',
+        'date',
+        'durationSeconds',
+        'durationMinutes',
+        'taskId',
+      ]),
+    );
+    expect(fullMap, containsPair('title', 'PKB'));
+    expect(fullMap, containsPair('durationSeconds', 1530));
+    expect(fullMap['startTime'], isA<Timestamp>());
+    expect(fullMap['date'], isA<Timestamp>());
+    expect(full.copyWith(title: 'MTK').title, 'MTK');
+    expect(full.copyWith(title: 'MTK').durationSeconds, 1530);
   });
 }

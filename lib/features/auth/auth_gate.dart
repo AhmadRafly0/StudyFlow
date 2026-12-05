@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
-import 'screens/home_placeholder_screen.dart';
+import '../home/screens/home_screen.dart';
+import '../home/main_navigation.dart';
 import 'screens/login_screen.dart';
 
 /// Memilih layar berdasarkan status login user.
@@ -22,7 +23,7 @@ class AuthGate extends StatelessWidget {
         }
         if (snapshot.data != null) {
           // TODO(Orang 7): ganti dengan MainNavigation.
-          return const HomePlaceholderScreen();
+          return const MainNavigation();
         }
         return const LoginScreen();
       },
