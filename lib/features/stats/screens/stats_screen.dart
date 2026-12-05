@@ -10,9 +10,9 @@ import '../widgets/weekly_study_chart.dart';
 
 /// Layar Statistik: ringkasan belajar 7 hari terakhir dan grafik aktivitas.
 ///
-/// Provider dapat disuntikkan lewat [provider] untuk kebutuhan widget test.
-/// Bila tidak disuntikkan, layar membuat [StatsProvider] sendiri dan
-/// bertanggung jawab membuangnya saat di-dispose.
+/// Provider dapat disuntikkan lewat [provider] atau `Provider<StatsProvider>`
+/// ancestor untuk kebutuhan widget test. Bila tidak tersedia, layar membuat
+/// [StatsProvider] sendiri dan bertanggung jawab membuangnya saat di-dispose.
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, this.provider});
 
@@ -34,9 +34,19 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   void initState() {
     super.initState();
-    _provider = widget.provider ?? StatsProvider();
-    _ownsProvider = widget.provider == null;
+    final externalProvider = widget.provider ?? _readStatsProvider(context);
+    _provider = externalProvider ?? StatsProvider();
+    _ownsProvider = externalProvider == null;
     _provider.startListening();
+  }
+
+  /// Membaca [StatsProvider] dari ancestor provider; `null` bila tidak ada.
+  static StatsProvider? _readStatsProvider(BuildContext context) {
+    try {
+      return context.read<StatsProvider>();
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -63,8 +73,11 @@ class _StatsScreenState extends State<StatsScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
         ),
-        body: Consumer<StatsProvider>(
-          builder: (context, provider, _) => _buildBody(context, provider),
+        body: SafeArea(
+          top: false,
+          child: Consumer<StatsProvider>(
+            builder: (context, provider, _) => _buildBody(context, provider),
+          ),
         ),
       ),
     );

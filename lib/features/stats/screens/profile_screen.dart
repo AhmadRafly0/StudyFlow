@@ -43,9 +43,8 @@ class ProfileScreen extends StatefulWidget {
 
   /// Provider statistik untuk kartu metrik ringkas.
   ///
-  /// Bila `null`, layar membuat [StatsProvider] sendiri. Parameter ini
-  /// disediakan agar widget test dapat menyuntikkan data statistik tanpa
-  /// menyentuh Firebase.
+  /// Bila `null`, layar mencoba membaca `Provider<StatsProvider>` dari ancestor
+  /// lalu membuat [StatsProvider] sendiri bila belum tersedia.
   final StatsProvider? statsProvider;
 
   @override
@@ -66,8 +65,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Tampilkan data dari Auth lebih dulu agar layar langsung terisi.
     _profile = _profileFromAuth();
     _loadRemoteProfile();
-    _stats = widget.statsProvider ?? StatsProvider();
-    _ownsStats = widget.statsProvider == null;
+    final externalStats = widget.statsProvider ?? _readStatsProvider(context);
+    _stats = externalStats ?? StatsProvider();
+    _ownsStats = externalStats == null;
     _stats.startListening();
   }
 
@@ -87,6 +87,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static AuthService? _readAuthService(BuildContext context) {
     try {
       return context.read<AuthService>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Membaca [StatsProvider] dari ancestor provider; `null` bila tidak ada.
+  static StatsProvider? _readStatsProvider(BuildContext context) {
+    try {
+      return context.read<StatsProvider>();
     } catch (_) {
       return null;
     }
@@ -227,7 +236,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: StatsStyle.pageBackground,
-      appBar: AppBar(title: const Text('Profil & Akun')),
+      appBar: AppBar(
+        title: const Text('Profil & Akun'),
+        backgroundColor: StatsStyle.pageBackground,
+        foregroundColor: StatsStyle.title,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: SafeArea(
         child: Column(
           children: [

@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../features/stats/screens/profile_screen.dart';
-import '../../../features/stats/screens/stats_screen.dart';
-import '../../../features/timer/screens/timer_screen.dart';
 import '../../../services/auth_service.dart';
 
 /// Halaman sementara setelah login.
@@ -33,33 +30,6 @@ class HomePlaceholderScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              // TODO(sementara): hapus saat MainNavigation sudah ada.
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const TimerScreen()),
-                ),
-                icon: const Icon(Icons.timer_outlined),
-                label: const Text('Buka Timer (sementara)'),
-              ),
-              const SizedBox(height: 12),
-              // TODO(sementara): hapus saat MainNavigation sudah ada.
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const StatsScreen()),
-                ),
-                icon: const Icon(Icons.bar_chart_rounded),
-                label: const Text('Buka Statistik (sementara)'),
-              ),
-              const SizedBox(height: 12),
-              // TODO(sementara): hapus saat MainNavigation sudah ada.
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ProfileScreen()),
-                ),
-                icon: const Icon(Icons.person_outline_rounded),
-                label: const Text('Buka Profil (sementara)'),
-              ),
-              const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: () => auth.signOut(),
                 icon: const Icon(Icons.logout),
