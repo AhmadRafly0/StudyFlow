@@ -12,9 +12,11 @@ import '../widgets/task_dropdown.dart';
 /// Layar timer Pomodoro: hitung mundur Fokus 25 menit / Istirahat 5 menit,
 /// tombol Mulai/Jeda/Ulang, pilihan tugas, dan riwayat sesi belajar.
 ///
-/// [PomodoroProvider] dibuat lokal lewat [ChangeNotifierProvider] di layar ini
-/// (bukan di `app.dart`) supaya state hitung mundur hanya hidup selama layar
-/// timer dibuka dan tidak mengganggu provider global.
+/// Layar ini dipasang sebagai salah satu tab di `MainNavigation`
+/// (`IndexedStack`). [PomodoroProvider] dibuat lokal lewat
+/// [ChangeNotifierProvider] di layar ini (bukan di `app.dart`) sehingga
+/// hitung mundur tetap aktif saat pengguna berpindah tab dan baru di-dispose
+/// ketika `MainNavigation` ditutup (misalnya saat logout).
 class TimerScreen extends StatelessWidget {
   const TimerScreen({super.key});
 
@@ -173,6 +175,7 @@ class _TimerViewState extends State<_TimerView> {
     return Scaffold(
       appBar: AppBar(title: const Text('Timer Belajar')),
       body: SafeArea(
+        bottom: false,
         child: CustomScrollView(
           slivers: [
             SliverPadding(
