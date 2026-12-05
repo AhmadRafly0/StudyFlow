@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../tasks/screens/tasks_screen.dart';
 import '../timer/screens/timer_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/more_screen.dart';
 
 // TODO (Checkpoint 2/3): ganti placeholder dengan layar asli teman:
-// import '../tasks/tasks_screen.dart';       // Orang 3
 // import '../schedule/schedule_screen.dart'; // Orang 4
 
 /// Kerangka navigasi bawah dengan 5 tab utama.
@@ -39,7 +39,7 @@ class _MainNavigationState extends State<MainNavigation> {
         onSeeAllSchedule: () => _goToTab(tabJadwal),
         onSeeAllTasks: () => _goToTab(tabTugas),
       ),
-      const _PlaceholderPage(title: 'Tugas'), // TODO: const TasksScreen()
+      const TasksScreen(),
       const _PlaceholderPage(title: 'Jadwal'), // TODO: const ScheduleScreen()
       const TimerScreen(),
       const MoreScreen(),

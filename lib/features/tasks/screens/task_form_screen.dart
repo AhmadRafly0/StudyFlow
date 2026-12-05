@@ -59,12 +59,18 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     super.dispose();
   }
 
-  void _showError(String action, FirebaseException error) {
+  void _showError(String action, String detail) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$action: ${error.message ?? error.code}')),
-      );
+      ..showSnackBar(SnackBar(content: Text('$action: $detail')));
+  }
+
+  static AuthService? _readAuthService(BuildContext context) {
+    try {
+      return context.read<AuthService>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   Future<void> _selectDeadline() async {
@@ -84,7 +90,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
   Future<void> _save() async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
-    final uid = context.read<AuthService>().currentUser?.uid;
+    final uid = _readAuthService(context)?.currentUser?.uid;
     if (uid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Silakan masuk untuk menyimpan tugas.')),
@@ -117,7 +123,11 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       }
       if (mounted) Navigator.of(context).pop();
     } on FirebaseException catch (error) {
-      if (mounted) _showError('Gagal menyimpan tugas', error);
+      if (mounted) {
+        _showError('Gagal menyimpan tugas', error.message ?? error.code);
+      }
+    } on StateError catch (error) {
+      if (mounted) _showError('Gagal menyimpan tugas', error.message);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

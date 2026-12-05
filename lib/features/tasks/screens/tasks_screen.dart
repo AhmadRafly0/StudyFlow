@@ -20,16 +20,31 @@ class TasksScreen extends StatefulWidget {
 class _TasksScreenState extends State<TasksScreen> {
   static const _ink = Color(0xFF333333);
   static const _muted = Color(0xFF666666);
+  static const _allPrioritiesValue = '';
 
   _TaskStatusFilter _statusFilter = _TaskStatusFilter.all;
   String? _priorityFilter;
 
-  void _showError(String action, FirebaseException error) {
+  void _showError(String action, String detail) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$action: ${error.message ?? error.code}')),
-      );
+      ..showSnackBar(SnackBar(content: Text('$action: $detail')));
+  }
+
+  static AuthService? _readAuthService(BuildContext context) {
+    try {
+      return context.read<AuthService>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  static TaskProvider? _watchTaskProvider(BuildContext context) {
+    try {
+      return context.watch<TaskProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   Future<void> _toggleTask(String uid, TaskModel task, bool isDone) async {
@@ -40,7 +55,11 @@ class _TasksScreenState extends State<TasksScreen> {
         isDone: isDone,
       );
     } on FirebaseException catch (error) {
-      if (mounted) _showError('Gagal mengubah status tugas', error);
+      if (mounted) {
+        _showError('Gagal mengubah status tugas', error.message ?? error.code);
+      }
+    } on StateError catch (error) {
+      if (mounted) _showError('Gagal mengubah status tugas', error.message);
     }
   }
 
@@ -67,7 +86,11 @@ class _TasksScreenState extends State<TasksScreen> {
     try {
       await context.read<TaskProvider>().deleteTask(uid: uid, taskId: task.id);
     } on FirebaseException catch (error) {
-      if (mounted) _showError('Gagal menghapus tugas', error);
+      if (mounted) {
+        _showError('Gagal menghapus tugas', error.message ?? error.code);
+      }
+    } on StateError catch (error) {
+      if (mounted) _showError('Gagal menghapus tugas', error.message);
     }
   }
 
@@ -79,14 +102,14 @@ class _TasksScreenState extends State<TasksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.read<AuthService>().currentUser;
-    if (user == null) {
+    final user = _readAuthService(context)?.currentUser;
+    final taskProvider = _watchTaskProvider(context);
+    if (user == null || taskProvider == null) {
       return const Scaffold(
         body: Center(child: Text('Silakan masuk untuk melihat tugas.')),
       );
     }
 
-    final taskProvider = context.watch<TaskProvider>();
     final tasksStream = taskProvider.tasksFor(user.uid);
 
     return Scaffold(
@@ -142,7 +165,6 @@ class _TasksScreenState extends State<TasksScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const _TasksBottomNavigation(),
     );
   }
 
@@ -233,12 +255,18 @@ class _TasksScreenState extends State<TasksScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            PopupMenuButton<String?>(
-              initialValue: _priorityFilter,
-              onSelected: (priority) =>
-                  setState(() => _priorityFilter = priority),
+            PopupMenuButton<String>(
+              initialValue: _priorityFilter ?? _allPrioritiesValue,
+              onSelected: (priority) => setState(
+                () => _priorityFilter = priority == _allPrioritiesValue
+                    ? null
+                    : priority,
+              ),
               itemBuilder: (context) => const [
-                PopupMenuItem(value: null, child: Text('Semua prioritas')),
+                PopupMenuItem(
+                  value: _allPrioritiesValue,
+                  child: Text('Semua prioritas'),
+                ),
                 PopupMenuItem(value: TaskPriority.low, child: Text('Rendah')),
                 PopupMenuItem(
                   value: TaskPriority.medium,
@@ -576,56 +604,6 @@ class _StreamError extends StatelessWidget {
             Text('Gagal memuat tugas: $error', textAlign: TextAlign.center),
             const SizedBox(height: 12),
             TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TasksBottomNavigation extends StatelessWidget {
-  const _TasksBottomNavigation();
-
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      (label: 'Beranda', icon: Icons.home_outlined),
-      (label: 'Tugas', icon: Icons.assignment_outlined),
-      (label: 'Jadwal', icon: Icons.calendar_month_outlined),
-      (label: 'Timer', icon: Icons.timer_outlined),
-      (label: 'Lainnya', icon: Icons.more_horiz),
-    ];
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 88,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFCCCCCC))),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            for (final item in items)
-              Expanded(
-                child: Container(
-                  decoration: item.label == 'Tugas'
-                      ? BoxDecoration(
-                          color: const Color(0xFFE6E6E6),
-                          borderRadius: BorderRadius.circular(12),
-                        )
-                      : null,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(item.icon, size: 22, color: Colors.black87),
-                      const SizedBox(height: 6),
-                      Text(item.label, style: const TextStyle(fontSize: 12)),
-                    ],
-                  ),
-                ),
-              ),
           ],
         ),
       ),
