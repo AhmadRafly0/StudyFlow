@@ -4,26 +4,16 @@ import 'package:studyflow/features/timer/providers/pomodoro_provider.dart';
 void main() {
   // Durasi pilihan user disimpan statis antar instance provider; reset agar
   // setiap test berdiri sendiri.
-  setUp(PomodoroProvider.resetSavedDurationsForTest);
-  tearDown(PomodoroProvider.resetSavedDurationsForTest);
+  setUp(PomodoroProvider.resetSavedDurationForTest);
+  tearDown(PomodoroProvider.resetSavedDurationForTest);
 
   group('PomodoroProvider', () {
-    test('nilai awal: fase fokus 25 menit, belum berjalan, progress 0', () {
+    test('nilai awal: durasi 25 menit, belum berjalan, progress 0', () {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
-      expect(
-        PomodoroProvider.defaultFocusDuration,
-        const Duration(minutes: 25),
-      );
-      expect(
-        PomodoroProvider.defaultBreakDuration,
-        const Duration(minutes: 5),
-      );
-      expect(provider.focusDuration, const Duration(minutes: 25));
-      expect(provider.breakDuration, const Duration(minutes: 5));
-      expect(provider.phase, PomodoroPhase.focus);
-      expect(provider.phaseDuration, const Duration(minutes: 25));
+      expect(PomodoroProvider.defaultDuration, const Duration(minutes: 25));
+      expect(provider.duration, const Duration(minutes: 25));
       expect(provider.remaining, const Duration(minutes: 25));
       expect(provider.isRunning, isFalse);
       expect(provider.hasStarted, isFalse);
@@ -49,17 +39,15 @@ void main() {
       expect(provider.isRunning, isFalse);
       expect(provider.hasStarted, isTrue);
       expect(provider.isPaused, isTrue);
-      // Sisa waktu masih dekat durasi penuh karena baru berjalan sepersekian
-      // detik.
-      expect(provider.remaining, lessThanOrEqualTo(provider.focusDuration));
+      expect(provider.remaining, lessThanOrEqualTo(provider.duration));
       expect(
         provider.remaining,
-        greaterThan(provider.focusDuration - const Duration(seconds: 5)),
+        greaterThan(provider.duration - const Duration(seconds: 5)),
       );
       expect(provider.progress, lessThan(0.01));
     });
 
-    test('reset() mengembalikan fase saat ini ke durasi penuh dan berhenti',
+    test('reset() mengembalikan sisa waktu ke durasi penuh dan berhenti',
         () async {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
@@ -70,10 +58,8 @@ void main() {
       expect(provider.hasStarted, isTrue);
 
       provider.reset();
-      expect(provider.phase, PomodoroPhase.focus);
       expect(provider.isRunning, isFalse);
-      expect(provider.remaining, provider.focusDuration);
-      expect(provider.phaseDuration, provider.focusDuration);
+      expect(provider.remaining, provider.duration);
       expect(provider.hasStarted, isFalse);
       expect(provider.isPaused, isFalse);
       expect(provider.isFinished, isFalse);
@@ -84,10 +70,9 @@ void main() {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
-      // Belum berjalan: pause tidak mengubah apa pun.
       provider.pause();
       expect(provider.isRunning, isFalse);
-      expect(provider.remaining, provider.focusDuration);
+      expect(provider.remaining, provider.duration);
 
       provider.start();
       provider.start();
@@ -99,12 +84,11 @@ void main() {
 
     test('PomodoroCompletion membawa waktu mulai, selesai, dan durasi', () {
       final startedAt = DateTime(2026, 5, 1, 8);
-      final completedAt =
-          startedAt.add(PomodoroProvider.defaultFocusDuration);
+      final completedAt = startedAt.add(PomodoroProvider.defaultDuration);
       final completion = PomodoroCompletion(
         startedAt: startedAt,
         completedAt: completedAt,
-        duration: PomodoroProvider.defaultFocusDuration,
+        duration: PomodoroProvider.defaultDuration,
       );
 
       expect(completion.startedAt, startedAt);
@@ -112,74 +96,62 @@ void main() {
       expect(completion.duration, const Duration(minutes: 25));
     });
 
-    test('onFocusCompleted bisa dipasang dan dilepas', () {
+    test('onCompleted bisa dipasang dan dilepas', () {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
-      provider.onFocusCompleted = (completion) async {};
-      expect(provider.onFocusCompleted, isNotNull);
+      provider.onCompleted = (completion) async {};
+      expect(provider.onCompleted, isNotNull);
 
-      provider.onFocusCompleted = null;
-      expect(provider.onFocusCompleted, isNull);
+      provider.onCompleted = null;
+      expect(provider.onCompleted, isNull);
     });
 
-    test('setDurations mengubah durasi fokus & istirahat', () {
+    test('setDuration mengubah durasi timer', () {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
-      final changed = provider.setDurations(
-        focus: const Duration(minutes: 40),
-        breakTime: const Duration(minutes: 10),
-      );
+      final changed = provider.setDuration(const Duration(minutes: 40));
 
       expect(changed, isTrue);
-      expect(provider.focusDuration, const Duration(minutes: 40));
-      expect(provider.breakDuration, const Duration(minutes: 10));
-      expect(provider.phaseDuration, const Duration(minutes: 40));
+      expect(provider.duration, const Duration(minutes: 40));
       expect(provider.remaining, const Duration(minutes: 40));
     });
 
-    test('setDurations menjepit durasi ke batas 1 - 180 menit', () {
+    test('setDuration menjepit durasi ke batas 1 - 180 menit', () {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
-      provider.setDurations(
-        focus: Duration.zero,
-        breakTime: const Duration(minutes: 999),
-      );
-
-      expect(provider.focusDuration, PomodoroProvider.minDuration);
-      expect(provider.breakDuration, PomodoroProvider.maxDuration);
+      provider.setDuration(Duration.zero);
+      expect(provider.duration, PomodoroProvider.minDuration);
       expect(provider.remaining, PomodoroProvider.minDuration);
+
+      provider.setDuration(const Duration(minutes: 999));
+      expect(provider.duration, PomodoroProvider.maxDuration);
+      expect(provider.remaining, PomodoroProvider.maxDuration);
     });
 
-    test('setDurations diabaikan saat timer berjalan', () {
+    test('setDuration diabaikan saat timer berjalan', () {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
       provider.start();
-      final changed = provider.setDurations(
-        focus: const Duration(minutes: 40),
-      );
+      final changed = provider.setDuration(const Duration(minutes: 40));
       expect(changed, isFalse);
-      expect(provider.focusDuration, PomodoroProvider.defaultFocusDuration);
+      expect(provider.duration, PomodoroProvider.defaultDuration);
 
       provider.pause();
     });
 
     test('durasi pilihan terakhir dipakai instance provider berikutnya', () {
       final first = PomodoroProvider();
-      first.setDurations(
-        focus: const Duration(minutes: 30),
-        breakTime: const Duration(minutes: 7),
-      );
+      first.setDuration(const Duration(minutes: 30));
       first.dispose();
 
       final second = PomodoroProvider();
       addTearDown(second.dispose);
 
-      expect(second.focusDuration, const Duration(minutes: 30));
-      expect(second.breakDuration, const Duration(minutes: 7));
+      expect(second.duration, const Duration(minutes: 30));
       expect(second.remaining, const Duration(minutes: 30));
     });
 
@@ -200,16 +172,15 @@ void main() {
       expect(provider.canStop, isFalse);
     });
 
-    test('stop() saat idle mengembalikan null dan tetap di fase fokus', () {
+    test('stop() saat idle mengembalikan null dan tetap di durasi penuh', () {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
       expect(provider.stop(), isNull);
-      expect(provider.phase, PomodoroPhase.focus);
-      expect(provider.remaining, provider.focusDuration);
+      expect(provider.remaining, provider.duration);
     });
 
-    test('stop() saat fokus berjalan mengembalikan durasi parsial', () async {
+    test('stop() saat berjalan mengembalikan durasi parsial', () async {
       final provider = PomodoroProvider();
       addTearDown(provider.dispose);
 
@@ -229,10 +200,9 @@ void main() {
         ),
       );
 
-      // Setelah stop, timer kembali ke fase fokus siap pakai.
+      // Setelah stop, timer kembali ke durasi penuh dan siap dipakai lagi.
       expect(provider.isRunning, isFalse);
-      expect(provider.phase, PomodoroPhase.focus);
-      expect(provider.remaining, provider.focusDuration);
+      expect(provider.remaining, provider.duration);
       expect(provider.hasStarted, isFalse);
     });
 
@@ -245,50 +215,39 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       provider.pause();
 
-      final focus = provider.focusDuration;
+      final duration = provider.duration;
       final remainingAtPause = provider.remaining;
       final completion = provider.stop();
 
       expect(completion, isNotNull);
-      expect(completion!.duration, focus - remainingAtPause);
+      expect(completion!.duration, duration - remainingAtPause);
       expect(provider.isRunning, isFalse);
       expect(provider.isPaused, isFalse);
     });
 
-    test('fokus selesai alami memakai durasi kustom dan pindah ke istirahat',
+    test('selesai alami memanggil onCompleted sekali dan reset ke durasi penuh',
         () {
       final provider = PomodoroProvider(
-        focusDuration: const Duration(minutes: 40),
-        breakDuration: const Duration(minutes: 8),
+        duration: const Duration(minutes: 40),
       );
       addTearDown(provider.dispose);
 
+      var callCount = 0;
       PomodoroCompletion? received;
-      provider.onFocusCompleted = (completion) async {
+      provider.onCompleted = (completion) async {
+        callCount++;
         received = completion;
       };
 
-      provider.completePhaseForTest();
+      provider.completeSessionForTest();
 
+      expect(callCount, 1);
       expect(received, isNotNull);
       expect(received!.duration, const Duration(minutes: 40));
-      expect(provider.phase, PomodoroPhase.breakTime);
-      expect(provider.phaseDuration, const Duration(minutes: 8));
-      expect(provider.remaining, const Duration(minutes: 8));
+      // Setelah selesai, timer kembali ke durasi penuh dan tidak auto-start.
       expect(provider.isRunning, isFalse);
-    });
-
-    test('stop() saat istirahat tidak membuat sesi dan kembali ke fokus', () {
-      final provider = PomodoroProvider();
-      addTearDown(provider.dispose);
-
-      provider.completePhaseForTest();
-      expect(provider.phase, PomodoroPhase.breakTime);
-
-      final completion = provider.stop();
-      expect(completion, isNull);
-      expect(provider.phase, PomodoroPhase.focus);
-      expect(provider.remaining, provider.focusDuration);
+      expect(provider.remaining, const Duration(minutes: 40));
+      expect(provider.hasStarted, isFalse);
     });
   });
 }
