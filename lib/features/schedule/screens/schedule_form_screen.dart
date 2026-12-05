@@ -6,10 +6,12 @@ import '../providers/schedule_provider.dart';
 
 class ScheduleFormScreen extends StatefulWidget {
   final ScheduleModel? schedule;
+  final int? initialDay;
 
   const ScheduleFormScreen({
     super.key,
     this.schedule,
+    this.initialDay,
   });
 
   @override
@@ -71,6 +73,10 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
       _selectedColor = schedule.color;
       _startTime = _parseTime(schedule.startTime);
       _endTime = _parseTime(schedule.endTime);
+    } else if (widget.initialDay != null &&
+        widget.initialDay! >= 1 &&
+        widget.initialDay! <= 7) {
+      _selectedDay = widget.initialDay!;
     }
   }
 
@@ -130,15 +136,17 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
     });
   }
 
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _saveSchedule() async {
     if (!_formKey.currentState!.validate()) return;
 
     if (_timeToMinutes(_endTime) <= _timeToMinutes(_startTime)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Jam selesai harus lebih besar dari jam mulai.'),
-        ),
-      );
+      _showSnackBar('Jam selesai harus lebih besar dari jam mulai.');
       return;
     }
 
@@ -167,25 +175,17 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditing
-                ? 'Jadwal berhasil diperbarui.'
-                : 'Jadwal berhasil ditambahkan.',
-          ),
-        ),
+      _showSnackBar(
+        _isEditing
+            ? 'Jadwal berhasil diperbarui.'
+            : 'Jadwal berhasil ditambahkan.',
       );
 
       Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan jadwal: $error'),
-        ),
-      );
+      _showSnackBar('Gagal menyimpan jadwal: $error');
     } finally {
       if (mounted) {
         setState(() {

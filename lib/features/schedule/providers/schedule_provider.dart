@@ -27,6 +27,8 @@ class ScheduleProvider extends ChangeNotifier {
   // Listener untuk perubahan data Firestore.
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
       _scheduleSubscription;
+  String? _listeningUid;
+  bool _disposed = false;
 
   // Getter agar data bisa dibaca oleh UI.
   List<ScheduleModel> get schedules => List.unmodifiable(_schedules);
@@ -34,6 +36,11 @@ class ScheduleProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   String? get errorMessage => _errorMessage;
+
+  void _notifySafely() {
+    if (_disposed) return;
+    notifyListeners();
+  }
 
   // Mendapatkan koleksi jadwal milik pengguna yang sedang login.
   CollectionReference<Map<String, dynamic>> _userSchedulesCollection() {
@@ -50,25 +57,50 @@ class ScheduleProvider extends ChangeNotifier {
   }
 
   // Mengambil jadwal secara real-time dari Firestore.
-  Future<void> startListening() async {
+  //
+  // Idempoten untuk uid yang sama kecuali [force] bernilai true.
+  Future<void> startListening({bool force = false}) async {
+    if (_disposed) return;
+
     final uid = _auth.currentUser?.uid;
 
     if (uid == null) {
+      final previous = _scheduleSubscription;
+      _scheduleSubscription = null;
+      _listeningUid = null;
+      if (previous != null) {
+        await previous.cancel();
+      }
+      if (_disposed) return;
       _schedules = [];
       _isLoading = false;
       _errorMessage = 'Silakan login terlebih dahulu.';
-      notifyListeners();
+      _notifySafely();
       return;
     }
 
-    await _scheduleSubscription?.cancel();
+    if (!force && _scheduleSubscription != null && _listeningUid == uid) {
+      return;
+    }
+
+    final previous = _scheduleSubscription;
+    _scheduleSubscription = null;
+    _listeningUid = uid;
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _notifySafely();
+
+    if (previous != null) {
+      await previous.cancel();
+      if (_disposed || _listeningUid != uid || _scheduleSubscription != null) {
+        return;
+      }
+    }
 
     _scheduleSubscription =
         _userSchedulesCollection().snapshots().listen(
       (snapshot) {
+        if (_disposed) return;
         _schedules = snapshot.docs
             .map((doc) => ScheduleModel.fromFirestore(doc))
             .toList();
@@ -86,13 +118,17 @@ class ScheduleProvider extends ChangeNotifier {
 
         _isLoading = false;
         _errorMessage = null;
-        notifyListeners();
+        _notifySafely();
       },
       onError: (Object error) {
+        if (_disposed) return;
+        _scheduleSubscription = null;
+        _listeningUid = null;
         _isLoading = false;
         _errorMessage = 'Gagal mengambil data jadwal: $error';
-        notifyListeners();
+        _notifySafely();
       },
+      cancelOnError: true,
     );
   }
 
@@ -117,7 +153,7 @@ class ScheduleProvider extends ChangeNotifier {
       await docRef.set(newSchedule.toMap());
     } catch (error) {
       _errorMessage = 'Gagal menambahkan jadwal: $error';
-      notifyListeners();
+      _notifySafely();
       rethrow;
     }
   }
@@ -136,7 +172,7 @@ class ScheduleProvider extends ChangeNotifier {
           .update(schedule.toMap());
     } catch (error) {
       _errorMessage = 'Gagal memperbarui jadwal: $error';
-      notifyListeners();
+      _notifySafely();
       rethrow;
     }
   }
@@ -151,7 +187,7 @@ class ScheduleProvider extends ChangeNotifier {
           .delete();
     } catch (error) {
       _errorMessage = 'Gagal menghapus jadwal: $error';
-      notifyListeners();
+      _notifySafely();
       rethrow;
     }
   }
@@ -160,17 +196,21 @@ class ScheduleProvider extends ChangeNotifier {
   void clear() {
     _scheduleSubscription?.cancel();
     _scheduleSubscription = null;
+    _listeningUid = null;
 
     _schedules = [];
     _isLoading = false;
     _errorMessage = null;
 
-    notifyListeners();
+    _notifySafely();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _scheduleSubscription?.cancel();
+    _scheduleSubscription = null;
+    _listeningUid = null;
     super.dispose();
   }
 }

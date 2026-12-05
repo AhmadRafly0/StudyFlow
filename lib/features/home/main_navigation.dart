@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../schedule/screens/schedule_screen.dart';
 import '../tasks/screens/tasks_screen.dart';
 import '../timer/screens/timer_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/more_screen.dart';
-
-// TODO (Checkpoint 2/3): ganti placeholder dengan layar asli teman:
-// import '../schedule/schedule_screen.dart'; // Orang 4
 
 /// Kerangka navigasi bawah dengan 5 tab utama.
 /// Dipanggil oleh AuthGate (Orang 2) setelah pengguna berhasil login.
@@ -40,7 +38,7 @@ class _MainNavigationState extends State<MainNavigation> {
         onSeeAllTasks: () => _goToTab(tabTugas),
       ),
       const TasksScreen(),
-      const _PlaceholderPage(title: 'Jadwal'), // TODO: const ScheduleScreen()
+      const ScheduleScreen(),
       const TimerScreen(),
       const MoreScreen(),
     ];
@@ -84,27 +82,6 @@ class _MainNavigationState extends State<MainNavigation> {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Layar sementara untuk tab yang belum dikerjakan teman.
-class _PlaceholderPage extends StatelessWidget {
-  final String title;
-
-  const _PlaceholderPage({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text(
-          'Layar $title sedang dikerjakan',
-          style: TextStyle(color: colors.onSurfaceVariant),
-        ),
       ),
     );
   }

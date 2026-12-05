@@ -1,9 +1,9 @@
-import 'schedule_form_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/schedule_provider.dart';
 import '../../../models/schedule_model.dart';
+import '../providers/schedule_provider.dart';
+import 'schedule_form_screen.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -27,6 +27,22 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   // Hari yang sedang dipilih.
   late int _selectedDay;
 
+  static ScheduleProvider? _readScheduleProvider(BuildContext context) {
+    try {
+      return context.read<ScheduleProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  static ScheduleProvider? _watchScheduleProvider(BuildContext context) {
+    try {
+      return context.watch<ScheduleProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,16 +54,27 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      context.read<ScheduleProvider>().startListening();
+      _readScheduleProvider(context)?.startListening();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = _watchScheduleProvider(context);
+    if (provider == null) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF8F8F8),
+        body: Center(
+          child: Text('Silakan masuk untuk melihat jadwal.'),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
 
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -87,33 +114,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
             // Daftar jadwal dari Provider.
             Expanded(
-              child: Consumer<ScheduleProvider>(
-                builder: (context, provider, child) {
-                  if (provider.isLoading) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (provider.errorMessage != null) {
-                    return _buildErrorState(provider);
-                  }
-
-                  final schedules = provider.getSchedulesByDay(_selectedDay);
-
-                  if (schedules.isEmpty) {
-                    return _buildEmptyState();
-                  }
-
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                    itemCount: schedules.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      return _buildScheduleCard(schedules[index]);
-                    },
-                  );
-                },
-              ),
+              child: _buildScheduleBody(provider),
             ),
           ],
         ),
@@ -121,6 +122,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
       // Tombol tambah jadwal.
       floatingActionButton: FloatingActionButton(
+        heroTag: 'schedule-add-fab',
+        tooltip: 'Tambah jadwal',
         onPressed: _onAddSchedule,
         backgroundColor: const Color(0xFF222222),
         foregroundColor: Colors.white,
@@ -128,6 +131,31 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: const Icon(Icons.add, size: 28),
       ),
+    );
+  }
+
+  Widget _buildScheduleBody(ScheduleProvider provider) {
+    if (provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (provider.errorMessage != null) {
+      return _buildErrorState(provider);
+    }
+
+    final schedules = provider.getSchedulesByDay(_selectedDay);
+
+    if (schedules.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      itemCount: schedules.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        return _buildScheduleCard(schedules[index]);
+      },
     );
   }
 
@@ -399,7 +427,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: () {
-                provider.startListening();
+                provider.startListening(force: true);
               },
               child: const Text('Coba Lagi'),
             ),
@@ -428,7 +456,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   leading: const Icon(Icons.edit_outlined),
                   title: const Text('Edit Jadwal'),
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(bottomSheetContext);
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -489,30 +517,35 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
     if (confirmed != true || !mounted) return;
 
+    final provider = _readScheduleProvider(context);
+    if (provider == null) return;
+
     try {
-      await context.read<ScheduleProvider>().deleteSchedule(schedule.id);
+      await provider.deleteSchedule(schedule.id);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Jadwal berhasil dihapus.')));
+      _showSnackBar('Jadwal berhasil dihapus.');
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus jadwal: $error')));
+      _showSnackBar('Gagal menghapus jadwal: $error');
     }
   }
 
-  // Aksi sementara sampai Form Screen selesai dibuat.
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // Buka form untuk menambahkan jadwal baru.
   Future<void> _onAddSchedule() async {
-  await Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => const ScheduleFormScreen(),
-    ),
-  );
-}
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ScheduleFormScreen(initialDay: _selectedDay),
+      ),
+    );
+  }
 }
