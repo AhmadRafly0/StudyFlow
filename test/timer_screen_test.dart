@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:studyflow/core/constants/app_constants.dart';
 import 'package:studyflow/features/home/main_navigation.dart';
+import 'package:studyflow/features/timer/providers/pomodoro_provider.dart';
 import 'package:studyflow/features/timer/providers/session_provider.dart';
 import 'package:studyflow/features/timer/screens/timer_screen.dart';
 import 'package:studyflow/models/session_model.dart';
@@ -60,8 +61,11 @@ class _FakeSessionProvider extends ChangeNotifier implements SessionProvider {
 }
 
 void main() {
+  setUp(PomodoroProvider.resetSavedDurationsForTest);
+  tearDown(PomodoroProvider.resetSavedDurationsForTest);
+
   testWidgets(
-    'TimerScreen menampilkan fokus 25:00 dan tombol Mulai/Jeda/Ulang bekerja',
+    'TimerScreen menampilkan fokus 25:00 dan tombol Mulai/Jeda/Stop/Ulang bekerja',
     (tester) async {
       final fake = _FakeSessionProvider();
       await tester.pumpWidget(
@@ -78,7 +82,9 @@ void main() {
       expect(find.text('25:00'), findsOneWidget);
       expect(find.text('Mulai'), findsOneWidget);
       expect(find.text('Jeda'), findsOneWidget);
+      expect(find.text('Stop'), findsOneWidget);
       expect(find.text('Ulang'), findsOneWidget);
+      expect(find.text('Atur Durasi'), findsOneWidget);
       expect(find.text('0 sesi'), findsOneWidget);
 
       // Tekan Mulai: timer berjalan, tombol Jeda aktif.
@@ -151,6 +157,81 @@ void main() {
       expect(pauseButton.onPressed, isNotNull);
 
       // Bersihkan tree agar provider + ticker di-dispose.
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Atur Durasi mengubah hitung mundur sesuai input user',
+    (tester) async {
+      final fake = _FakeSessionProvider();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SessionProvider>.value(
+          value: fake,
+          child: const MaterialApp(home: TimerScreen()),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('Atur Durasi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Atur Durasi Timer'), findsOneWidget);
+
+      final fields = find.byType(TextFormField);
+      expect(fields, findsNWidgets(2));
+      await tester.enterText(fields.at(0), '30');
+      await tester.enterText(fields.at(1), '10');
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      // Hitung mundur mengikuti durasi baru dan info durasi diperbarui.
+      expect(find.text('30:00'), findsOneWidget);
+      expect(find.textContaining('30 menit fokus'), findsWidgets);
+      expect(find.textContaining('10 menit istirahat'), findsWidgets);
+
+      // Mulai tetap bisa dijalankan dengan durasi baru.
+      await tester.tap(find.text('Mulai'));
+      await tester.pump();
+      expect(find.text('30:00'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Stop menghentikan timer dan mengembalikan hitung mundur ke durasi penuh',
+    (tester) async {
+      final fake = _FakeSessionProvider();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SessionProvider>.value(
+          value: fake,
+          child: const MaterialApp(home: TimerScreen()),
+        ),
+      );
+      await tester.pump();
+
+      // Stop nonaktif saat timer belum berjalan.
+      final idleStop = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Stop'),
+      );
+      expect(idleStop.onPressed, isNull);
+
+      await tester.tap(find.text('Mulai'));
+      await tester.pump();
+      final runningStop = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Stop'),
+      );
+      expect(runningStop.onPressed, isNotNull);
+
+      // Stop sesi yang baru berjalan beberapa saat (< 1 menit).
+      await tester.tap(find.text('Stop'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('25:00'), findsOneWidget);
+      expect(find.text('Mulai'), findsOneWidget);
+      expect(find.textContaining('terlalu singkat'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox());
     },
   );

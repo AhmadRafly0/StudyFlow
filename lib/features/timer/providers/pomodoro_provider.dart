@@ -4,17 +4,19 @@ import 'package:flutter/foundation.dart';
 
 /// Fase sesi Pomodoro.
 enum PomodoroPhase {
-  /// Fase belajar fokus (25 menit).
+  /// Fase belajar fokus.
   focus,
 
-  /// Fase istirahat setelah fokus (5 menit).
+  /// Fase istirahat setelah fokus.
   breakTime,
 }
 
-/// Data satu sesi fokus yang baru selesai secara alami.
+/// Data satu sesi fokus yang selesai.
 ///
-/// Dikirim lewat [PomodoroProvider.onFocusCompleted] untuk disimpan oleh layar
-/// timer ke koleksi `users/{uid}/sessions`.
+/// Dikirim lewat [PomodoroProvider.onFocusCompleted] saat fase fokus habis
+/// secara alami, dan dikembalikan oleh [PomodoroProvider.stop] saat pengguna
+/// menghentikan sesi lebih awal. Dipakai layar timer untuk menyimpan sesi ke
+/// koleksi `users/{uid}/sessions`.
 class PomodoroCompletion {
   const PomodoroCompletion({
     required this.startedAt,
@@ -25,10 +27,11 @@ class PomodoroCompletion {
   /// Waktu fase fokus mulai dijalankan.
   final DateTime startedAt;
 
-  /// Waktu fase fokus tuntas.
+  /// Waktu fase fokus selesai (alami atau dihentikan).
   final DateTime completedAt;
 
-  /// Durasi fokus aktual (normalnya [PomodoroProvider.focusDuration]).
+  /// Durasi fokus aktual. Bisa lebih pendek dari durasi fase bila pengguna
+  /// menekan Stop sebelum hitung mundur selesai.
   final Duration duration;
 }
 
@@ -37,7 +40,8 @@ typedef PomodoroCompletionHandler = Future<void> Function(
   PomodoroCompletion completion,
 );
 
-/// State hitung mundur Pomodoro: Fokus 25 menit dan Istirahat 5 menit.
+/// State hitung mundur Pomodoro: Fokus dan Istirahat yang durasinya bisa diatur
+/// pengguna (default 25 menit fokus dan 5 menit istirahat).
 ///
 /// Hitung mundur memakai selisih wall clock [DateTime.now] terhadap waktu
 /// berakhir fase ([_endsAt]), bukan mengurangi counter setiap tick. Ticker
@@ -45,14 +49,34 @@ typedef PomodoroCompletionHandler = Future<void> Function(
 /// sisa waktu tetap benar walaupun callback ticker sempat tertunda (misalnya
 /// ketika layar HP mati).
 class PomodoroProvider extends ChangeNotifier {
-  /// Durasi fase fokus: 25 menit.
-  static const Duration focusDuration = Duration(minutes: 25);
+  /// Durasi fokus default: 25 menit.
+  static const Duration defaultFocusDuration = Duration(minutes: 25);
 
-  /// Durasi fase istirahat: 5 menit.
-  static const Duration breakDuration = Duration(minutes: 5);
+  /// Durasi istirahat default: 5 menit.
+  static const Duration defaultBreakDuration = Duration(minutes: 5);
 
+  /// Batas bawah durasi fase yang boleh diatur pengguna: 1 menit.
+  static const Duration minDuration = Duration(minutes: 1);
+
+  /// Batas atas durasi fase yang boleh diatur pengguna: 180 menit.
+  static const Duration maxDuration = Duration(minutes: 180);
+
+  /// Durasi pilihan terakhir pengguna. Disimpan statis agar pilihan tetap
+  /// terpakai saat layar timer ditutup lalu dibuka kembali (selama aplikasi
+  /// masih berjalan), tanpa perlu menambah dependency penyimpanan lokal.
+  static Duration _savedFocusDuration = defaultFocusDuration;
+  static Duration _savedBreakDuration = defaultBreakDuration;
+
+  PomodoroProvider({Duration? focusDuration, Duration? breakDuration})
+      : _focusDuration = _clampDuration(focusDuration ?? _savedFocusDuration),
+        _breakDuration = _clampDuration(breakDuration ?? _savedBreakDuration) {
+    _remaining = _focusDuration;
+  }
+
+  Duration _focusDuration;
+  Duration _breakDuration;
   PomodoroPhase _phase = PomodoroPhase.focus;
-  Duration _remaining = focusDuration;
+  Duration _remaining = defaultFocusDuration;
   bool _isRunning = false;
 
   /// Waktu (wall clock) saat fase saat ini seharusnya berakhir.
@@ -64,15 +88,21 @@ class PomodoroProvider extends ChangeNotifier {
   Timer? _ticker;
   bool _disposed = false;
 
+  /// Durasi fase fokus yang sedang dipakai.
+  Duration get focusDuration => _focusDuration;
+
+  /// Durasi fase istirahat yang sedang dipakai.
+  Duration get breakDuration => _breakDuration;
+
   /// Fase yang sedang berjalan. Awal: [PomodoroPhase.focus].
   PomodoroPhase get phase => _phase;
 
   /// Sisa waktu fase saat ini. Tidak pernah negatif.
   Duration get remaining => _remaining;
 
-  /// Durasi penuh fase saat ini (25 menit saat fokus, 5 menit saat istirahat).
+  /// Durasi penuh fase saat ini.
   Duration get phaseDuration =>
-      _phase == PomodoroPhase.focus ? focusDuration : breakDuration;
+      _phase == PomodoroPhase.focus ? _focusDuration : _breakDuration;
 
   /// Apakah ticker sedang aktif menghitung mundur.
   bool get isRunning => _isRunning;
@@ -88,6 +118,16 @@ class PomodoroProvider extends ChangeNotifier {
 
   /// Apakah sisa waktu fase saat ini sudah habis (`remaining == 0`).
   bool get isFinished => _remaining <= Duration.zero;
+
+  /// Apakah sesi bisa dihentikan (sedang berjalan atau dijeda).
+  bool get canStop => _isRunning || isPaused;
+
+  /// Durasi yang sudah berjalan pada fase saat ini.
+  Duration get elapsedInPhase {
+    final currentRemaining = _isRunning ? _remainingFromEndsAt() : _remaining;
+    final elapsed = phaseDuration - currentRemaining;
+    return elapsed.isNegative ? Duration.zero : elapsed;
+  }
 
   /// Porsi waktu fase yang sudah terpakai, dijepit pada rentang 0..1.
   double get progress {
@@ -105,6 +145,49 @@ class PomodoroProvider extends ChangeNotifier {
   /// (hanya dicatat lewat [debugPrint]) supaya kegagalan Firestore tidak
   /// membuat aplikasi crash.
   PomodoroCompletionHandler? onFocusCompleted;
+
+  /// Ubah durasi fokus dan/atau istirahat sesuai keinginan pengguna.
+  ///
+  /// [focus] dan [breakTime] dijepit ke rentang [minDuration]..[maxDuration].
+  /// Perubahan diabaikan (return `false`) saat hitung mundur sedang berjalan.
+  /// Bila durasi fase yang sedang aktif berubah, sisa waktunya di-reset ke
+  /// durasi baru.
+  bool setDurations({Duration? focus, Duration? breakTime}) {
+    if (_disposed || _isRunning) return false;
+
+    var changed = false;
+
+    if (focus != null) {
+      final clamped = _clampDuration(focus);
+      if (clamped != _focusDuration) {
+        _focusDuration = clamped;
+        _savedFocusDuration = clamped;
+        if (_phase == PomodoroPhase.focus) {
+          _remaining = _focusDuration;
+          _endsAt = null;
+          _startedAt = null;
+        }
+        changed = true;
+      }
+    }
+
+    if (breakTime != null) {
+      final clamped = _clampDuration(breakTime);
+      if (clamped != _breakDuration) {
+        _breakDuration = clamped;
+        _savedBreakDuration = clamped;
+        if (_phase == PomodoroPhase.breakTime) {
+          _remaining = _breakDuration;
+          _endsAt = null;
+          _startedAt = null;
+        }
+        changed = true;
+      }
+    }
+
+    if (changed) _notify();
+    return changed;
+  }
 
   /// Mulai / lanjutkan hitung mundur fase saat ini.
   void start() {
@@ -144,6 +227,42 @@ class PomodoroProvider extends ChangeNotifier {
     _notify();
   }
 
+  /// Hentikan sesi sekarang juga (tombol Stop).
+  ///
+  /// Bila sedang di fase fokus dan sudah ada waktu berjalan, mengembalikan
+  /// [PomodoroCompletion] berisi durasi parsial agar bisa disimpan ke riwayat.
+  /// Fase istirahat hanya dihentikan tanpa completion. Setelah itu timer
+  /// kembali ke fase fokus (durasi penuh) dan siap dipakai lagi.
+  PomodoroCompletion? stop() {
+    if (_disposed) return null;
+
+    final now = DateTime.now();
+    final currentRemaining = _isRunning ? _remainingFromEndsAt() : _remaining;
+
+    PomodoroCompletion? completion;
+    if (_phase == PomodoroPhase.focus) {
+      final elapsed = _focusDuration - currentRemaining;
+      final safeElapsed = elapsed.isNegative ? Duration.zero : elapsed;
+      if (safeElapsed > Duration.zero) {
+        completion = PomodoroCompletion(
+          startedAt: _startedAt ?? now.subtract(safeElapsed),
+          completedAt: now,
+          duration: safeElapsed,
+        );
+      }
+    }
+
+    _ticker?.cancel();
+    _ticker = null;
+    _isRunning = false;
+    _endsAt = null;
+    _startedAt = null;
+    _phase = PomodoroPhase.focus;
+    _remaining = _focusDuration;
+    _notify();
+    return completion;
+  }
+
   /// Hentikan hitung mundur dan kembalikan fase saat ini ke durasi penuh.
   ///
   /// Tidak berpindah fase.
@@ -157,6 +276,25 @@ class PomodoroProvider extends ChangeNotifier {
     _remaining = phaseDuration;
     _startedAt = null;
     _notify();
+  }
+
+  /// Hanya untuk test: selesaikan fase saat ini secara alami tanpa menunggu
+  /// hitung mundur benar-benar habis.
+  void completePhaseForTest() {
+    if (_disposed) return;
+    _finishCurrentPhase();
+  }
+
+  /// Hanya untuk test: kembalikan durasi pilihan tersimpan ke nilai default.
+  static void resetSavedDurationsForTest() {
+    _savedFocusDuration = defaultFocusDuration;
+    _savedBreakDuration = defaultBreakDuration;
+  }
+
+  static Duration _clampDuration(Duration value) {
+    if (value < minDuration) return minDuration;
+    if (value > maxDuration) return maxDuration;
+    return value;
   }
 
   /// Sisa waktu dihitung dari selisih wall clock terhadap [_endsAt].
@@ -186,10 +324,10 @@ class PomodoroProvider extends ChangeNotifier {
 
   /// Akhiri fase saat ini secara alami.
   ///
-  /// - Fokus habis: pindah ke [PomodoroPhase.breakTime] 5 menit, tidak
-  ///   auto-start, dan panggil [onFocusCompleted] tepat sekali.
-  /// - Istirahat habis: pindah ke [PomodoroPhase.focus] 25 menit, tidak
-  ///   auto-start, tanpa memanggil callback.
+  /// - Fokus habis: pindah ke [PomodoroPhase.breakTime], tidak auto-start,
+  ///   dan panggil [onFocusCompleted] tepat sekali.
+  /// - Istirahat habis: pindah ke [PomodoroPhase.focus], tidak auto-start,
+  ///   tanpa memanggil callback.
   void _finishCurrentPhase() {
     _ticker?.cancel();
     _ticker = null;
@@ -201,13 +339,13 @@ class PomodoroProvider extends ChangeNotifier {
     if (_phase == PomodoroPhase.focus) {
       final now = DateTime.now();
       final completion = PomodoroCompletion(
-        startedAt: _startedAt ?? now.subtract(focusDuration),
+        startedAt: _startedAt ?? now.subtract(_focusDuration),
         completedAt: now,
-        duration: focusDuration,
+        duration: _focusDuration,
       );
 
       _phase = PomodoroPhase.breakTime;
-      _remaining = breakDuration;
+      _remaining = _breakDuration;
       _startedAt = null;
       _notify();
       _notifyFocusCompleted(completion);
@@ -215,7 +353,7 @@ class PomodoroProvider extends ChangeNotifier {
     }
 
     _phase = PomodoroPhase.focus;
-    _remaining = focusDuration;
+    _remaining = _focusDuration;
     _startedAt = null;
     _notify();
   }
