@@ -30,10 +30,16 @@ class HomePlaceholderScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: () => auth.signOut(),
-                icon: const Icon(Icons.logout),
-                label: const Text('Logout'),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => auth.signOut(),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Logout'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.redAccent,
+                  ),
+                ),
               ),
             ],
           ),

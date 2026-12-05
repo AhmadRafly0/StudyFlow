@@ -2,10 +2,11 @@ import '../../notes/screens/notes_screen.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../stats/screens/profile_screen.dart';
+import '../../stats/screens/stats_screen.dart';
+
 // TODO (Checkpoint 2/3): ganti placeholder dengan layar asli teman:
 // import '../notes/notes_screen.dart';   // Orang 1
-// import '../stats/stats_screen.dart';   // Orang 6
-// import '../stats/profile_screen.dart'; // Orang 6
 
 /// Tab "Lainnya": pintu masuk ke Catatan, Statistik, dan Profil.
 class MoreScreen extends StatelessWidget {
@@ -33,15 +34,13 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.bar_chart_outlined,
             title: 'Statistik',
             subtitle: 'Jam belajar 7 hari terakhir',
-            onTap: () => _open(context, const _ComingSoon(title: 'Statistik')),
-            // TODO: () => _open(context, const StatsScreen()),
+            onTap: () => _open(context, const StatsScreen()),
           ),
           _MenuTile(
             icon: Icons.person_outline,
             title: 'Profil',
             subtitle: 'Info akun & keluar',
-            onTap: () => _open(context, const _ComingSoon(title: 'Profil')),
-            // TODO: () => _open(context, const ProfileScreen()),
+            onTap: () => _open(context, const ProfileScreen()),
           ),
         ],
       ),
