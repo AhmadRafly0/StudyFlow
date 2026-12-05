@@ -1,12 +1,19 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:studyflow/core/constants/app_constants.dart';
 import 'package:studyflow/features/home/main_navigation.dart';
+import 'package:studyflow/features/tasks/providers/task_provider.dart';
 import 'package:studyflow/features/timer/providers/pomodoro_provider.dart';
 import 'package:studyflow/features/timer/providers/session_provider.dart';
 import 'package:studyflow/features/timer/screens/timer_screen.dart';
+import 'package:studyflow/features/timer/widgets/task_dropdown.dart';
 import 'package:studyflow/models/session_model.dart';
+import 'package:studyflow/models/task_model.dart';
+import 'package:studyflow/services/auth_service.dart';
 
 /// Pengganti [SessionProvider] agar layar timer bisa diuji tanpa Firebase.
 class _FakeSessionProvider extends ChangeNotifier implements SessionProvider {
@@ -60,25 +67,105 @@ class _FakeSessionProvider extends ChangeNotifier implements SessionProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Pengganti [TaskProvider]: mengalirkan daftar tugas seperti stream Firestore.
+class _FakeTaskProvider extends ChangeNotifier implements TaskProvider {
+  _FakeTaskProvider([List<TaskModel> initial = const <TaskModel>[]])
+      : _tasks = List<TaskModel>.of(initial);
+
+  final List<TaskModel> _tasks;
+  final StreamController<List<TaskModel>> _controller =
+      StreamController<List<TaskModel>>.broadcast();
+
+  @override
+  Stream<List<TaskModel>> tasksFor(String uid) async* {
+    // Snapshot awal lalu ikuti perubahan berikutnya (mirip stream Firestore).
+    yield List<TaskModel>.of(_tasks);
+    yield* _controller.stream;
+  }
+
+  void add(List<TaskModel> tasks) {
+    _tasks
+      ..clear()
+      ..addAll(tasks);
+    _controller.add(List<TaskModel>.of(_tasks));
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+    super.dispose();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeUser implements User {
+  _FakeUser(this.uid);
+
+  @override
+  final String uid;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAuthService implements AuthService {
+  _FakeAuthService(this.currentUser);
+
+  @override
+  final User? currentUser;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+TaskModel _task({
+  required String id,
+  required String title,
+  required String subject,
+}) {
+  return TaskModel(
+    id: id,
+    title: title,
+    subject: subject,
+    deadline: DateTime(2026, 12, 10),
+    createdAt: DateTime(2026, 12, 1),
+  );
+}
+
+Widget _timerScreenUnderTest({
+  _FakeSessionProvider? session,
+  _FakeTaskProvider? tasks,
+  String? uid,
+}) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<SessionProvider>.value(
+        value: session ?? _FakeSessionProvider(),
+      ),
+      if (tasks != null)
+        ChangeNotifierProvider<TaskProvider>.value(value: tasks),
+      if (uid != null)
+        Provider<AuthService>.value(value: _FakeAuthService(_FakeUser(uid))),
+    ],
+    child: const MaterialApp(home: TimerScreen()),
+  );
+}
+
 void main() {
-  setUp(PomodoroProvider.resetSavedDurationsForTest);
-  tearDown(PomodoroProvider.resetSavedDurationsForTest);
+  setUp(PomodoroProvider.resetSavedDurationForTest);
+  tearDown(PomodoroProvider.resetSavedDurationForTest);
 
   testWidgets(
-    'TimerScreen menampilkan fokus 25:00 dan tombol Mulai/Jeda/Stop/Ulang bekerja',
+    'TimerScreen menampilkan timer 25:00 dan tombol Mulai/Jeda/Stop/Ulang bekerja',
     (tester) async {
-      final fake = _FakeSessionProvider();
-      await tester.pumpWidget(
-        ChangeNotifierProvider<SessionProvider>.value(
-          value: fake,
-          child: const MaterialApp(home: TimerScreen()),
-        ),
-      );
+      await tester.pumpWidget(_timerScreenUnderTest());
       // Beri kesempatan callback post-frame (startListening) berjalan.
       await tester.pump();
 
-      // Kondisi awal: fase fokus 25 menit, tombol lengkap.
-      expect(find.text('Waktu Fokus'), findsOneWidget);
+      // Kondisi awal: timer 25 menit, tombol lengkap.
+      expect(find.text('Waktu Belajar'), findsOneWidget);
       expect(find.text('25:00'), findsOneWidget);
       expect(find.text('Mulai'), findsOneWidget);
       expect(find.text('Jeda'), findsOneWidget);
@@ -115,13 +202,7 @@ void main() {
   testWidgets(
     'MainNavigation menampilkan TimerScreen di tab Timer dan menjaga state saat pindah tab',
     (tester) async {
-      final fake = _FakeSessionProvider();
-      await tester.pumpWidget(
-        ChangeNotifierProvider<SessionProvider>.value(
-          value: fake,
-          child: const MaterialApp(home: MainNavigation()),
-        ),
-      );
+      await tester.pumpWidget(_mainNavigationUnderTest());
       await tester.pump();
 
       // Buka tab Timer lewat bottom navigation bar.
@@ -164,13 +245,7 @@ void main() {
   testWidgets(
     'Atur Durasi mengubah hitung mundur sesuai input user',
     (tester) async {
-      final fake = _FakeSessionProvider();
-      await tester.pumpWidget(
-        ChangeNotifierProvider<SessionProvider>.value(
-          value: fake,
-          child: const MaterialApp(home: TimerScreen()),
-        ),
-      );
+      await tester.pumpWidget(_timerScreenUnderTest());
       await tester.pump();
 
       await tester.tap(find.text('Atur Durasi'));
@@ -178,16 +253,14 @@ void main() {
       expect(find.text('Atur Durasi Timer'), findsOneWidget);
 
       final fields = find.byType(TextFormField);
-      expect(fields, findsNWidgets(2));
-      await tester.enterText(fields.at(0), '30');
-      await tester.enterText(fields.at(1), '10');
+      expect(fields, findsOneWidget);
+      await tester.enterText(fields, '30');
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
 
       // Hitung mundur mengikuti durasi baru dan info durasi diperbarui.
       expect(find.text('30:00'), findsOneWidget);
-      expect(find.textContaining('30 menit fokus'), findsWidgets);
-      expect(find.textContaining('10 menit istirahat'), findsWidgets);
+      expect(find.textContaining('30 menit'), findsWidgets);
 
       // Mulai tetap bisa dijalankan dengan durasi baru.
       await tester.tap(find.text('Mulai'));
@@ -201,13 +274,7 @@ void main() {
   testWidgets(
     'Stop menghentikan timer dan mengembalikan hitung mundur ke durasi penuh',
     (tester) async {
-      final fake = _FakeSessionProvider();
-      await tester.pumpWidget(
-        ChangeNotifierProvider<SessionProvider>.value(
-          value: fake,
-          child: const MaterialApp(home: TimerScreen()),
-        ),
-      );
+      await tester.pumpWidget(_timerScreenUnderTest());
       await tester.pump();
 
       // Stop nonaktif saat timer belum berjalan.
@@ -234,5 +301,55 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
     },
+  );
+
+  testWidgets(
+    'Dropdown tugas membaca daftar tugas dari TaskProvider (halaman Tugas)',
+    (tester) async {
+      final fakeTasks = _FakeTaskProvider(<TaskModel>[
+        _task(id: 't1', title: 'PR Kalkulus', subject: 'PST'),
+      ]);
+      addTearDown(fakeTasks.dispose);
+
+      await tester.pumpWidget(
+        _timerScreenUnderTest(tasks: fakeTasks, uid: 'u1'),
+      );
+      await tester.pumpAndSettle();
+
+      // Buka dropdown: tugas yang dibuat di halaman Tugas tampil di sini.
+      await tester.tap(find.byType(DropdownButtonFormField<TimerTaskOption?>));
+      await tester.pumpAndSettle();
+      expect(find.text('PR Kalkulus — PST'), findsWidgets);
+
+      await tester.tap(find.text('PR Kalkulus — PST').last);
+      await tester.pumpAndSettle();
+      expect(find.text('PR Kalkulus — PST'), findsOneWidget);
+
+      // Tugas baru yang ditambahkan di halaman Tugas langsung ikut muncul
+      // (sumber data realtime, bukan muat sekali).
+      fakeTasks.add(<TaskModel>[
+        _task(id: 't1', title: 'PR Kalkulus', subject: 'PST'),
+        _task(id: 't2', title: 'Laporan PKM', subject: 'PJM'),
+      ]);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<TimerTaskOption?>));
+      await tester.pumpAndSettle();
+      expect(find.text('Laporan PKM — PJM'), findsWidgets);
+
+      await tester.tap(find.text('Laporan PKM — PJM').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Laporan PKM — PJM'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+}
+
+// Helper kecil untuk menguji tab Timer di dalam MainNavigation.
+Widget _mainNavigationUnderTest() {
+  return ChangeNotifierProvider<SessionProvider>.value(
+    value: _FakeSessionProvider(),
+    child: const MaterialApp(home: MainNavigation()),
   );
 }

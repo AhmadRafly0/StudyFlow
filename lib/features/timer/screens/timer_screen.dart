@@ -9,9 +9,9 @@ import '../providers/session_provider.dart';
 import '../timer_utils.dart';
 import '../widgets/task_dropdown.dart';
 
-/// Layar timer Pomodoro: hitung mundur fokus & istirahat dengan durasi yang
-/// bisa diatur pengguna, tombol Mulai/Jeda/Stop/Ulang, pilihan tugas, dan
-/// riwayat sesi belajar.
+/// Layar timer belajar untuk mengerjakan tugas: hitung mundur dengan durasi
+/// yang bisa diatur pengguna, tombol Mulai/Jeda/Stop/Ulang, pilihan tugas dari
+/// halaman Tugas, dan riwayat sesi belajar.
 ///
 /// Layar ini dipasang sebagai salah satu tab di `MainNavigation`
 /// (`IndexedStack`). [PomodoroProvider] dibuat lokal lewat
@@ -45,7 +45,7 @@ class _TimerViewState extends State<_TimerView> {
   void initState() {
     super.initState();
     _pomodoro = context.read<PomodoroProvider>();
-    _pomodoro.onFocusCompleted = _handleFocusCompleted;
+    _pomodoro.onCompleted = _handleCompleted;
 
     // Riwayat sesi didengarkan sekali saat layar timer dibuka.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -57,22 +57,22 @@ class _TimerViewState extends State<_TimerView> {
   @override
   void dispose() {
     // Lepas handler supaya provider yang sudah dibuang tidak memanggil UI.
-    _pomodoro.onFocusCompleted = null;
+    _pomodoro.onCompleted = null;
     super.dispose();
   }
 
-  /// Saat fase fokus selesai secara alami: simpan sesi belajar ke Firestore
+  /// Saat hitung mundur selesai secara alami: simpan sesi belajar ke Firestore
   /// lalu beri umpan balik lewat SnackBar.
-  Future<void> _handleFocusCompleted(PomodoroCompletion completion) async {
-    await _saveCompletedFocus(
+  Future<void> _handleCompleted(PomodoroCompletion completion) async {
+    await _saveCompletedSession(
       completion,
-      successMessage: 'Sesi fokus selesai. Durasi belajar tersimpan.',
+      successMessage: 'Timer selesai. Durasi belajar tersimpan.',
     );
   }
 
-  /// Simpan sesi fokus (selesai alami maupun dihentikan lewat Stop) ke
+  /// Simpan sesi belajar (selesai alami maupun dihentikan lewat Stop) ke
   /// Firestore, lalu beri umpan balik lewat SnackBar.
-  Future<void> _saveCompletedFocus(
+  Future<void> _saveCompletedSession(
     PomodoroCompletion completion, {
     required String successMessage,
   }) async {
@@ -112,43 +112,35 @@ class _TimerViewState extends State<_TimerView> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Dialog untuk mengatur berapa lama fase fokus dan istirahat.
-  Future<void> _editDurations(PomodoroProvider pomodoro) async {
-    final result = await showDialog<({int focus, int rest})>(
+  /// Dialog untuk mengatur berapa lama timer berjalan.
+  Future<void> _editDuration(PomodoroProvider pomodoro) async {
+    final minutes = await showDialog<int>(
       context: context,
       builder: (_) => _DurationDialog(
-        initialFocusMinutes: pomodoro.focusDuration.inMinutes,
-        initialBreakMinutes: pomodoro.breakDuration.inMinutes,
+        initialMinutes: pomodoro.duration.inMinutes,
       ),
     );
-    if (result == null) return;
+    if (minutes == null) return;
 
-    final changed = pomodoro.setDurations(
-      focus: Duration(minutes: result.focus),
-      breakTime: Duration(minutes: result.rest),
-    );
+    final changed = pomodoro.setDuration(Duration(minutes: minutes));
     if (!mounted) return;
     if (changed) {
-      _showSnackBar(
-        'Durasi diperbarui: ${result.focus} menit fokus, '
-        '${result.rest} menit istirahat.',
-      );
+      _showSnackBar('Durasi timer diperbarui: $minutes menit.');
     }
   }
 
-  /// Tombol Stop: hentikan sesi sekarang juga. Bila fase fokus sudah berjalan
-  /// minimal 1 menit, minta konfirmasi lalu simpan durasi yang sudah berjalan.
+  /// Tombol Stop: hentikan sesi sekarang juga. Bila sudah berjalan minimal
+  /// 1 menit, minta konfirmasi lalu simpan durasi yang sudah berjalan.
   Future<void> _onStopPressed(PomodoroProvider pomodoro) async {
-    final wasFocus = pomodoro.phase == PomodoroPhase.focus;
-    final elapsedMinutes = pomodoro.elapsedInPhase.inMinutes;
+    final elapsedMinutes = pomodoro.elapsed.inMinutes;
 
-    if (wasFocus && elapsedMinutes >= 1) {
+    if (elapsedMinutes >= 1) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Hentikan Sesi?'),
           content: Text(
-            'Sesi fokus $elapsedMinutes menit akan dihentikan dan durasinya '
+            'Sesi belajar $elapsedMinutes menit akan dihentikan dan durasinya '
             'disimpan ke riwayat belajar.',
           ),
           actions: [
@@ -169,16 +161,7 @@ class _TimerViewState extends State<_TimerView> {
     final completion = pomodoro.stop();
     if (!mounted) return;
 
-    if (completion == null) {
-      _showSnackBar(
-        wasFocus
-            ? 'Timer dihentikan. Sesi terlalu singkat, belum disimpan.'
-            : 'Istirahat dihentikan. Siap untuk sesi fokus berikutnya.',
-      );
-      return;
-    }
-
-    if (completion.duration.inMinutes < 1) {
+    if (completion == null || completion.duration.inMinutes < 1) {
       _showSnackBar(
         'Timer dihentikan. Sesi terlalu singkat (di bawah 1 menit), '
         'belum disimpan.',
@@ -186,7 +169,7 @@ class _TimerViewState extends State<_TimerView> {
       return;
     }
 
-    await _saveCompletedFocus(
+    await _saveCompletedSession(
       completion,
       successMessage: 'Sesi dihentikan. Durasi belajar tersimpan.',
     );
@@ -317,8 +300,7 @@ class _TimerViewState extends State<_TimerView> {
   Widget _buildTimerCard(BuildContext context, PomodoroProvider pomodoro) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isFocus = pomodoro.phase == PomodoroPhase.focus;
-    final accent = isFocus ? scheme.primary : scheme.tertiary;
+    final accent = scheme.primary;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -332,13 +314,13 @@ class _TimerViewState extends State<_TimerView> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  isFocus ? Icons.center_focus_strong : Icons.local_cafe,
+                  Icons.timer_outlined,
                   size: 20,
                   color: accent,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  isFocus ? 'Waktu Fokus' : 'Waktu Istirahat',
+                  'Waktu Belajar',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: accent,
@@ -386,8 +368,7 @@ class _TimerViewState extends State<_TimerView> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Durasi: ${pomodoro.focusDuration.inMinutes} menit fokus • '
-              '${pomodoro.breakDuration.inMinutes} menit istirahat',
+              'Durasi timer: ${pomodoro.duration.inMinutes} menit',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -458,7 +439,7 @@ class _TimerViewState extends State<_TimerView> {
     final durationButton = OutlinedButton(
       onPressed: (pomodoro.isRunning || pomodoro.isPaused)
           ? null
-          : () => _editDurations(pomodoro),
+          : () => _editDuration(pomodoro),
       style: outlinedStyle,
       child: const Text('Atur Durasi'),
     );
@@ -586,9 +567,7 @@ class _TimerViewState extends State<_TimerView> {
     if (pomodoro.isRunning) return 'Sedang berjalan';
     if (pomodoro.isPaused) return 'Dijeda';
     if (pomodoro.isFinished) return 'Selesai';
-    return pomodoro.phase == PomodoroPhase.focus
-        ? 'Siap memulai sesi fokus'
-        : 'Siap memulai istirahat';
+    return 'Siap memulai sesi belajar';
   }
 
   /// Format sisa [duration] menjadi 'MM:SS' (atau 'HH:MM:SS' bila durasi
@@ -603,18 +582,14 @@ class _TimerViewState extends State<_TimerView> {
   }
 }
 
-/// Dialog pengaturan durasi fokus & istirahat.
+/// Dialog pengaturan durasi timer.
 ///
 /// Controller dimiliki oleh [State] dialog supaya baru di-dispose setelah route
 /// dialog benar-benar dilepas, bukan saat animasi tutup dialog masih berjalan.
 class _DurationDialog extends StatefulWidget {
-  const _DurationDialog({
-    required this.initialFocusMinutes,
-    required this.initialBreakMinutes,
-  });
+  const _DurationDialog({required this.initialMinutes});
 
-  final int initialFocusMinutes;
-  final int initialBreakMinutes;
+  final int initialMinutes;
 
   @override
   State<_DurationDialog> createState() => _DurationDialogState();
@@ -622,15 +597,12 @@ class _DurationDialog extends StatefulWidget {
 
 class _DurationDialogState extends State<_DurationDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _focusController =
-      TextEditingController(text: '${widget.initialFocusMinutes}');
-  late final TextEditingController _breakController =
-      TextEditingController(text: '${widget.initialBreakMinutes}');
+  late final TextEditingController _minutesController =
+      TextEditingController(text: '${widget.initialMinutes}');
 
   @override
   void dispose() {
-    _focusController.dispose();
-    _breakController.dispose();
+    _minutesController.dispose();
     super.dispose();
   }
 
@@ -645,10 +617,7 @@ class _DurationDialogState extends State<_DurationDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).pop((
-      focus: int.parse(_focusController.text.trim()),
-      rest: int.parse(_breakController.text.trim()),
-    ));
+    Navigator.of(context).pop(int.parse(_minutesController.text.trim()));
   }
 
   @override
@@ -657,35 +626,18 @@ class _DurationDialogState extends State<_DurationDialog> {
       title: const Text('Atur Durasi Timer'),
       content: Form(
         key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _focusController,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Durasi fokus (menit)',
-                helperText: '1 - 180 menit',
-                border: OutlineInputBorder(),
-              ),
-              validator: _validateMinutes,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _breakController,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                labelText: 'Durasi istirahat (menit)',
-                helperText: '1 - 180 menit',
-                border: OutlineInputBorder(),
-              ),
-              validator: _validateMinutes,
-              onFieldSubmitted: (_) => _submit(),
-            ),
-          ],
+        child: TextFormField(
+          controller: _minutesController,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'Durasi timer (menit)',
+            helperText: '1 - 180 menit',
+            border: OutlineInputBorder(),
+          ),
+          validator: _validateMinutes,
+          onFieldSubmitted: (_) => _submit(),
         ),
       ),
       actions: [
