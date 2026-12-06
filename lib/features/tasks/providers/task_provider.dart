@@ -46,7 +46,26 @@ class TaskProvider extends ChangeNotifier {
       _streamUserId = uid;
     }
 
-    _broadcastController ??= StreamController<List<TaskModel>>.broadcast();
+    if (_broadcastController == null || _broadcastController!.isClosed) {
+      late final StreamController<List<TaskModel>> controller;
+      controller = StreamController<List<TaskModel>>.broadcast(
+        onCancel: () {
+          // Tunda ke microtask agar transisi StreamBuilder (unsubscribe stream
+          // lama lalu langsung subscribe stream baru saat refresh()) tidak
+          // dianggap sebagai unmount permanen.
+          scheduleMicrotask(() {
+            if (_disposed ||
+                !identical(_broadcastController, controller) ||
+                controller.hasListener) {
+              return;
+            }
+            _resetStreamState();
+          });
+        },
+      );
+      _broadcastController = controller;
+    }
+
     _ensureFirestoreSubscription(uid);
 
     return _tasksStream ??= _createReplayStream();
@@ -66,7 +85,9 @@ class TaskProvider extends ChangeNotifier {
   }
 
   void _ensureFirestoreSubscription(String uid) {
-    if (_disposed || _firestoreSubscription != null) return;
+    if (_disposed || _firestoreSubscription != null || _latestError != null) {
+      return;
+    }
     final controller = _broadcastController;
     if (controller == null || controller.isClosed) return;
 
@@ -89,12 +110,14 @@ class TaskProvider extends ChangeNotifier {
         if (_disposed || _streamUserId != uid || controller.isClosed) {
           return;
         }
+        _firestoreSubscription = null;
         _latestTasks = null;
         _latestError = error;
         _latestErrorStackTrace = stackTrace;
         _hasLatestSnapshot = false;
         controller.addError(error, stackTrace);
       },
+      cancelOnError: true,
     );
   }
 

@@ -17,7 +17,13 @@ import 'package:studyflow/services/auth_service.dart';
 
 /// Pengganti [SessionProvider] agar layar timer bisa diuji tanpa Firebase.
 class _FakeSessionProvider extends ChangeNotifier implements SessionProvider {
-  final List<SessionModel> _items = <SessionModel>[];
+  _FakeSessionProvider([List<SessionModel> initial = const <SessionModel>[]])
+      : _items = List<SessionModel>.of(initial);
+
+  final List<SessionModel> _items;
+  final List<({String sessionId, String title})> renameCalls =
+      <({String sessionId, String title})>[];
+  Object? nextRenameError;
 
   @override
   List<SessionModel> get sessions => List<SessionModel>.unmodifiable(_items);
@@ -52,7 +58,21 @@ class _FakeSessionProvider extends ChangeNotifier implements SessionProvider {
   }
 
   @override
-  Future<void> renameSession(String sessionId, String title) async {}
+  Future<void> renameSession(String sessionId, String title) async {
+    final error = nextRenameError;
+    if (error != null) {
+      nextRenameError = null;
+      throw error;
+    }
+    renameCalls.add((sessionId: sessionId, title: title));
+    final clean = title.trim();
+    final resolved = clean.isEmpty ? AppConstants.defaultSessionTitle : clean;
+    final index = _items.indexWhere((s) => s.id == sessionId);
+    if (index != -1) {
+      _items[index] = _items[index].copyWith(title: resolved);
+      notifyListeners();
+    }
+  }
 
   @override
   Future<void> deleteSession(String sessionId) async {}
@@ -131,6 +151,16 @@ TaskModel _task({
     subject: subject,
     deadline: DateTime(2026, 12, 10),
     createdAt: DateTime(2026, 12, 1),
+  );
+}
+
+SessionModel _sampleSession({String title = 'Untitled'}) {
+  return SessionModel(
+    id: 's1',
+    title: title,
+    date: DateTime(2026, 12, 6, 10, 0),
+    durationMinutes: 25,
+    durationSeconds: 1500,
   );
 }
 
@@ -340,6 +370,148 @@ void main() {
       await tester.tap(find.text('Laporan PKM — PJM').last);
       await tester.pumpAndSettle();
       expect(find.text('Laporan PKM — PJM'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'edit judul riwayat sesi lalu tekan Simpan memperbarui judul tanpa error framework/dispose',
+    (tester) async {
+      final sessionProvider = _FakeSessionProvider([_sampleSession()]);
+      addTearDown(sessionProvider.dispose);
+
+      await tester.pumpWidget(_timerScreenUnderTest(session: sessionProvider));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Untitled'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Ubah judul'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ubah Judul Sesi'), findsOneWidget);
+
+      final titleField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(titleField, 'Kalkulus Lanjut');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Simpan'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(sessionProvider.renameCalls, [
+        (sessionId: 's1', title: 'Kalkulus Lanjut'),
+      ]);
+      expect(find.text('Kalkulus Lanjut'), findsOneWidget);
+      expect(find.text('Untitled'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'edit judul riwayat sesi lalu submit lewat tombol Done keyboard berhasil tanpa error',
+    (tester) async {
+      final sessionProvider = _FakeSessionProvider([_sampleSession()]);
+      addTearDown(sessionProvider.dispose);
+
+      await tester.pumpWidget(_timerScreenUnderTest(session: sessionProvider));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Ubah judul'));
+      await tester.pumpAndSettle();
+
+      final titleField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(titleField, 'Algoritma');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(sessionProvider.renameCalls, [
+        (sessionId: 's1', title: 'Algoritma'),
+      ]);
+      expect(find.text('Algoritma'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'edit judul riwayat sesi lalu tekan Batal tidak memanggil renameSession dan tidak memicu error',
+    (tester) async {
+      final sessionProvider = _FakeSessionProvider([_sampleSession()]);
+      addTearDown(sessionProvider.dispose);
+
+      await tester.pumpWidget(_timerScreenUnderTest(session: sessionProvider));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Ubah judul'));
+      await tester.pumpAndSettle();
+
+      final titleField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(titleField, 'Perubahan Dibatalkan');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Batal'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(sessionProvider.renameCalls, isEmpty);
+      expect(find.text('Untitled'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'gagal renameSession menampilkan SnackBar error tanpa crash',
+    (tester) async {
+      final sessionProvider = _FakeSessionProvider([_sampleSession()])
+        ..nextRenameError = StateError('gagal simpan');
+      addTearDown(sessionProvider.dispose);
+
+      await tester.pumpWidget(_timerScreenUnderTest(session: sessionProvider));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Ubah judul'));
+      await tester.pumpAndSettle();
+
+      final titleField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(titleField, 'Fisika');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Simpan'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text('Gagal menyimpan judul. Coba lagi.'),
+        findsOneWidget,
+      );
+      expect(find.text('Untitled'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
     },

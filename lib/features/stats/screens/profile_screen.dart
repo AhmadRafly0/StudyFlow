@@ -208,10 +208,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     setState(() => _isLoggingOut = true);
+    if (_ownsStats) {
+      _stats.clear();
+    }
     try {
       await auth.signOut();
     } catch (_) {
       if (!mounted) return;
+      if (_ownsStats) {
+        _stats.startListening();
+      }
       setState(() => _isLoggingOut = false);
       _showLogoutError();
       return;

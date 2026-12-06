@@ -178,36 +178,11 @@ class _TimerViewState extends State<_TimerView> {
 
   Future<void> _editTitle(SessionModel session) async {
     final provider = context.read<SessionProvider>();
-    final controller = TextEditingController(text: session.title);
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ubah Judul Sesi'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(
-            labelText: 'Judul (mis. nama mata pelajaran)',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditSessionTitleDialog(initialTitle: session.title),
     );
-    controller.dispose();
-    if (result == null) return;
+    if (result == null || !mounted) return;
     try {
       await provider.renameSession(session.id, result);
     } catch (_) {
@@ -683,6 +658,63 @@ class _DurationDialogState extends State<_DurationDialog> {
           validator: _validateMinutes,
           onFieldSubmitted: (_) => _submit(),
         ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dialog untuk mengubah judul riwayat sesi belajar.
+///
+/// Controller dimiliki oleh [State] dialog supaya baru di-dispose setelah route
+/// dialog benar-benar dilepas, bukan saat animasi tutup dialog masih berjalan.
+class _EditSessionTitleDialog extends StatefulWidget {
+  const _EditSessionTitleDialog({required this.initialTitle});
+
+  final String initialTitle;
+
+  @override
+  State<_EditSessionTitleDialog> createState() =>
+      _EditSessionTitleDialogState();
+}
+
+class _EditSessionTitleDialogState extends State<_EditSessionTitleDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialTitle);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop(_controller.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah Judul Sesi'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(
+          labelText: 'Judul (mis. nama mata pelajaran)',
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (_) => _submit(),
       ),
       actions: [
         TextButton(

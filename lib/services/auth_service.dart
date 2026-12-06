@@ -24,11 +24,12 @@ class AuthService {
   final FirebaseAuth _auth;
   final FirebaseFirestore? _firestoreOverride;
   final List<void Function()> onSignOut;
+  bool _isSigningOut = false;
 
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
 
-  User? get currentUser => _auth.currentUser;
+  User? get currentUser => _isSigningOut ? null : _auth.currentUser;
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
@@ -117,9 +118,18 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    for (final clear in onSignOut) {
-      clear();
+    _isSigningOut = true;
+    try {
+      for (final clear in onSignOut) {
+        clear();
+      }
+      await _auth.signOut();
+      // Pembersihan ulang defensif setelah sesi Firebase Auth benar-benar berakhir.
+      for (final clear in onSignOut) {
+        clear();
+      }
+    } finally {
+      _isSigningOut = false;
     }
-    await _auth.signOut();
   }
 }
