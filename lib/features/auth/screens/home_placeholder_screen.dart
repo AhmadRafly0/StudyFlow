@@ -10,6 +10,7 @@ class HomePlaceholderScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final auth = context.read<AuthService>();
     final user = auth.currentUser;
     final displayName = (user?.displayName?.isNotEmpty ?? false)
@@ -37,7 +38,8 @@ class HomePlaceholderScreen extends StatelessWidget {
                   icon: const Icon(Icons.logout),
                   label: const Text('Logout'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.redAccent,
+                    backgroundColor: colors.error,
+                    foregroundColor: colors.onError,
                   ),
                 ),
               ),

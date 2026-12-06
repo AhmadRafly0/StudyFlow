@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/task_model.dart';
 import '../providers/stats_provider.dart';
 import '../theme/stats_style.dart';
@@ -64,11 +65,11 @@ class _StatsScreenState extends State<StatsScreen> {
     return ChangeNotifierProvider<StatsProvider>.value(
       value: _provider,
       child: Scaffold(
-        backgroundColor: StatsStyle.pageBackground,
+        backgroundColor: StatsStyle.pageBackgroundOf(context),
         appBar: AppBar(
           title: const Text('Statistik'),
-          backgroundColor: StatsStyle.pageBackground,
-          foregroundColor: StatsStyle.title,
+          backgroundColor: StatsStyle.pageBackgroundOf(context),
+          foregroundColor: StatsStyle.titleOf(context),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -99,8 +100,8 @@ class _StatsScreenState extends State<StatsScreen> {
 
     return RefreshIndicator(
       onRefresh: provider.refresh,
-      color: StatsStyle.solidButton,
-      backgroundColor: StatsStyle.pageBackground,
+      color: StatsStyle.solidButtonOf(context),
+      backgroundColor: StatsStyle.cardSurfaceOf(context),
       child: ListView(
         key: const Key('stats-content'),
         physics: const AlwaysScrollableScrollPhysics(),
@@ -116,7 +117,7 @@ class _StatsScreenState extends State<StatsScreen> {
           ),
           const SizedBox(height: StatsStyle.elementGap),
           Container(
-            decoration: StatsStyle.cardDecoration(),
+            decoration: StatsStyle.cardDecorationOf(context),
             padding: const EdgeInsets.all(StatsStyle.cardPadding),
             child: WeeklyStudyChart(dailyStats: provider.dailyStats),
           ),
@@ -155,13 +156,13 @@ class _TaskHistorySection extends StatelessWidget {
         key: const Key('task-history-empty'),
         width: double.infinity,
         padding: const EdgeInsets.all(StatsStyle.cardPadding),
-        decoration: StatsStyle.cardDecoration(),
+        decoration: StatsStyle.cardDecorationOf(context),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.assignment_outlined,
               size: 20,
-              color: StatsStyle.iconMuted,
+              color: StatsStyle.iconMutedOf(context),
             ),
             const SizedBox(width: StatsStyle.elementGap),
             Expanded(
@@ -180,7 +181,7 @@ class _TaskHistorySection extends StatelessWidget {
       key: const Key('task-history-section'),
       width: double.infinity,
       padding: const EdgeInsets.all(StatsStyle.cardPadding),
-      decoration: StatsStyle.cardDecoration(),
+      decoration: StatsStyle.cardDecorationOf(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -206,6 +207,7 @@ class _TaskHistoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final categories = AppCategoryColors.of(context);
     final selesai = task.isDone;
     final judul = task.title.trim();
     final mapel = task.subject.trim();
@@ -221,13 +223,13 @@ class _TaskHistoryRow extends StatelessWidget {
           height: 28,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: StatsStyle.panelSurface,
+            color: StatsStyle.panelSurfaceOf(context),
             borderRadius: BorderRadius.circular(StatsStyle.radiusBadge),
           ),
           child: Text(
             '$index',
             style: StatsStyle.captionStyle(context)
-                .copyWith(fontWeight: FontWeight.w700, color: StatsStyle.ink),
+                .copyWith(fontWeight: FontWeight.w700, color: StatsStyle.inkOf(context)),
           ),
         ),
         const SizedBox(width: StatsStyle.elementGap),
@@ -239,7 +241,7 @@ class _TaskHistoryRow extends StatelessWidget {
                 judul.isEmpty ? 'Tanpa judul' : judul,
                 style: StatsStyle.bodyStyle(
                   context,
-                ).copyWith(fontWeight: FontWeight.w600, color: StatsStyle.ink),
+                ).copyWith(fontWeight: FontWeight.w600, color: StatsStyle.inkOf(context)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -258,8 +260,8 @@ class _TaskHistoryRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
             color: selesai
-                ? StatsStyle.progressValue.withValues(alpha: 0.12)
-                : StatsStyle.panelSurface,
+                ? categories.focusContainer
+                : StatsStyle.panelSurfaceOf(context),
             borderRadius: BorderRadius.circular(StatsStyle.radiusBadge),
           ),
           child: Text(
@@ -267,7 +269,9 @@ class _TaskHistoryRow extends StatelessWidget {
             style: StatsStyle.captionStyle(context).copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: selesai ? StatsStyle.progressValue : StatsStyle.labelMuted,
+              color: selesai
+                  ? categories.focusOnContainer
+                  : StatsStyle.labelMutedOf(context),
             ),
           ),
         ),
@@ -288,6 +292,7 @@ class _StatsErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Center(
       key: const Key('stats-error'),
       child: SingleChildScrollView(
@@ -299,13 +304,13 @@ class _StatsErrorState extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: StatsStyle.panelSurface,
+                color: colors.errorContainer,
                 borderRadius: BorderRadius.circular(StatsStyle.radiusCard),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.cloud_off_rounded,
                 size: 28,
-                color: StatsStyle.iconMuted,
+                color: colors.error,
               ),
             ),
             const SizedBox(height: StatsStyle.elementGap),
@@ -325,8 +330,8 @@ class _StatsErrorState extends StatelessWidget {
               key: const Key('stats-retry-button'),
               onPressed: onRetry,
               style: FilledButton.styleFrom(
-                backgroundColor: StatsStyle.solidButton,
-                foregroundColor: StatsStyle.onDark,
+                backgroundColor: StatsStyle.solidButtonOf(context),
+                foregroundColor: StatsStyle.onPrimaryOf(context),
                 minimumSize: const Size(0, StatsStyle.minTouchTarget),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 shape: RoundedRectangleBorder(

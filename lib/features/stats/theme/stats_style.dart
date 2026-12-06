@@ -1,77 +1,96 @@
 import 'package:flutter/material.dart';
 
-/// Token visual fitur **Statistik & Profil**.
+import '../../../core/theme/app_theme.dart';
+
+/// Token visual fitur **Statistik & Profil** berbasis tema aplikasi (**Calm Focus**).
 ///
-/// Nilai warna, radius, spacing, dan skala tipografi diekstrak dari berkas
-/// desain `Layar Statistik.svg` dan `Layar Profil.svg` (palet putih/abu netral
-/// dengan aksen biru `#007AFF` pada layar profil).
-///
-/// Token dipakai langsung oleh widget fitur `stats`, dengan `Theme.of(context)`
-/// sebagai fallback agar tetap aman bila tema aplikasi berubah.
+/// Seluruh warna diambil secara dinamis melalui [Theme.of] (`colorScheme` dan
+/// [AppCategoryColors]) agar konsisten dengan tema global, tetap aman saat
+/// widget test merender layar dengan `MaterialApp` standar.
 class StatsStyle {
   StatsStyle._();
 
   // ---------------------------------------------------------------------------
-  // Palet warna
+  // Akses token warna berbasis BuildContext
   // ---------------------------------------------------------------------------
 
-  /// Latar halaman.
-  static const Color pageBackground = Color(0xFFFFFFFF);
+  /// Latar halaman utama.
+  static Color pageBackgroundOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surface;
 
-  /// Latar kartu ringkasan (flat, tanpa shadow).
-  static const Color cardSurface = Color(0xFFF7F7F7);
+  /// Latar kartu ringkasan.
+  static Color cardSurfaceOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerLowest;
 
-  /// Latar panel informasi sekunder.
-  static const Color panelSurface = Color(0xFFF1F1F1);
-
-  /// Latar pill/tombol sekunder.
-  static const Color pillSurface = Color(0xFFF1F1F1);
+  /// Latar panel informasi sekunder (Pale Sage Surface).
+  static Color panelSurfaceOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerLow;
 
   /// Garis pemisah tipis.
-  static const Color divider = Color(0xFFCCCCCC);
-
-  /// Ikon chevron pada baris navigasi.
-  static const Color chevron = Color(0xFFC7C7CC);
+  static Color dividerOf(BuildContext context) =>
+      Theme.of(context).colorScheme.outlineVariant;
 
   /// Warna judul utama.
-  static const Color title = Color(0xFF182135);
+  static Color titleOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface;
 
   /// Warna teks/ikon utama.
-  static const Color ink = Color(0xFF1D1B20);
+  static Color inkOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface;
 
-  /// Teks sekunder yang tetap lolos kontras (menggantikan #A3A3A4 dari desain).
-  static const Color bodyMuted = Color(0xFF626264);
+  /// Teks sekunder isi.
+  static Color bodyMutedOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurfaceVariant;
 
   /// Label sekunder (caption, sumbu grafik).
-  static const Color labelMuted = Color(0xFF595959);
+  static Color labelMutedOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurfaceVariant;
 
-  /// Ikon netral.
-  static const Color iconMuted = Color(0xFF666666);
+  /// Ikon pendukung.
+  static Color iconMutedOf(BuildContext context) =>
+      Theme.of(context).colorScheme.secondary;
 
-  /// Latar tombol solid gelap.
-  static const Color solidButton = Color(0xFF333333);
+  /// Latar tombol utama.
+  static Color solidButtonOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
 
-  /// Teks di atas latar gelap.
-  static const Color onDark = Color(0xFFF7FAFC);
-
-  /// Aksen biru (layar profil).
-  static const Color accent = Color(0xFF007AFF);
+  /// Teks di atas tombol utama.
+  static Color onPrimaryOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onPrimary;
 
   /// Warna progress tugas selesai.
-  static const Color progressValue = Color(0xFF353945);
+  static Color progressValueOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
 
-  /// Track progress (abu transparan).
-  static const Color progressTrack = Color(0x52A3A3A4);
+  /// Track progress.
+  static Color progressTrackOf(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerHighest;
 
   // ---------------------------------------------------------------------------
   // Token grafik batang (fl_chart)
   // ---------------------------------------------------------------------------
 
-  static const Color chartBar = Color(0xFF353945);
-  static const Color chartBarHighlight = Color(0xFF007AFF);
-  static const Color chartGrid = Color(0xFFE6E6E6);
-  static const Color chartAxisLabel = Color(0xFF626264);
-  static const Color chartTooltipBackground = Color(0xFF333333);
+  static Color chartBarOf(BuildContext context) =>
+      Theme.of(context).colorScheme.secondary;
+
+  static Color chartBarHighlightOf(BuildContext context) =>
+      Theme.of(context).colorScheme.tertiary;
+
+  static Color chartHighlightLabelOf(BuildContext context) =>
+      AppColors.tertiaryText;
+
+  static Color chartGridOf(BuildContext context) =>
+      Theme.of(context).colorScheme.outlineVariant;
+
+  static Color chartAxisLabelOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurfaceVariant;
+
+  static Color chartTooltipBackgroundOf(BuildContext context) =>
+      Theme.of(context).colorScheme.inverseSurface;
+
+  static Color chartTooltipForegroundOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onInverseSurface;
+
   static const double chartBarWidth = 12;
   static const double chartBarRadius = 4;
   static const double chartHeight = 180;
@@ -109,7 +128,7 @@ class StatsStyle {
     return (base ?? const TextStyle()).copyWith(
       fontSize: 26,
       fontWeight: FontWeight.w700,
-      color: title,
+      color: titleOf(context),
       height: 1.2,
     );
   }
@@ -120,7 +139,7 @@ class StatsStyle {
     return (base ?? const TextStyle()).copyWith(
       fontSize: 20,
       fontWeight: FontWeight.w700,
-      color: title,
+      color: titleOf(context),
     );
   }
 
@@ -130,7 +149,7 @@ class StatsStyle {
     return (base ?? const TextStyle()).copyWith(
       fontSize: 18,
       fontWeight: FontWeight.w600,
-      color: title,
+      color: titleOf(context),
     );
   }
 
@@ -139,7 +158,7 @@ class StatsStyle {
     final base = Theme.of(context).textTheme.bodyMedium;
     return (base ?? const TextStyle()).copyWith(
       fontSize: 14,
-      color: bodyMuted,
+      color: bodyMutedOf(context),
     );
   }
 
@@ -148,7 +167,7 @@ class StatsStyle {
     final base = Theme.of(context).textTheme.bodySmall;
     return (base ?? const TextStyle()).copyWith(
       fontSize: 12,
-      color: labelMuted,
+      color: labelMutedOf(context),
     );
   }
 
@@ -156,11 +175,18 @@ class StatsStyle {
   // Helper dekorasi
   // ---------------------------------------------------------------------------
 
-  /// Dekorasi kartu flat sesuai desain (tanpa shadow).
-  static BoxDecoration cardDecoration({Color? color, double radius = radiusCard}) {
+  /// Dekorasi kartu flat sesuai tema Calm Focus.
+  static BoxDecoration cardDecorationOf(
+    BuildContext context, {
+    Color? color,
+    double radius = radiusCard,
+    bool bordered = true,
+  }) {
+    final colors = Theme.of(context).colorScheme;
     return BoxDecoration(
-      color: color ?? cardSurface,
+      color: color ?? cardSurfaceOf(context),
       borderRadius: BorderRadius.circular(radius),
+      border: bordered ? Border.all(color: colors.outlineVariant) : null,
     );
   }
 }

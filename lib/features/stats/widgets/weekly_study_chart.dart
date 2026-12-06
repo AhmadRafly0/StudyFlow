@@ -110,6 +110,15 @@ class WeeklyStudyChart extends StatelessWidget {
     required double interval,
     required int todayIndex,
   }) {
+    final barColor = StatsStyle.chartBarOf(context);
+    final highlightColor = StatsStyle.chartBarHighlightOf(context);
+    final highlightLabelColor = StatsStyle.chartHighlightLabelOf(context);
+    final trackColor = StatsStyle.progressTrackOf(context);
+    final gridColor = StatsStyle.chartGridOf(context);
+    final axisLabelColor = StatsStyle.chartAxisLabelOf(context);
+    final tooltipBg = StatsStyle.chartTooltipBackgroundOf(context);
+    final tooltipFg = StatsStyle.chartTooltipForegroundOf(context);
+
     final groups = <BarChartGroupData>[
       for (var index = 0; index < dailyStats.length; index++)
         BarChartGroupData(
@@ -118,16 +127,14 @@ class WeeklyStudyChart extends StatelessWidget {
             BarChartRodData(
               toY: _minutesOf(dailyStats[index]),
               width: StatsStyle.chartBarWidth,
-              color: index == todayIndex
-                  ? StatsStyle.chartBarHighlight
-                  : StatsStyle.chartBar,
+              color: index == todayIndex ? highlightColor : barColor,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(StatsStyle.chartBarRadius),
               ),
               backDrawRodData: BackgroundBarChartRodData(
                 show: true,
                 toY: chartMaxY,
-                color: StatsStyle.progressTrack,
+                color: trackColor,
               ),
             ),
           ],
@@ -144,8 +151,8 @@ class WeeklyStudyChart extends StatelessWidget {
         show: true,
         drawVerticalLine: false,
         horizontalInterval: interval,
-        getDrawingHorizontalLine: (_) => const FlLine(
-          color: StatsStyle.chartGrid,
+        getDrawingHorizontalLine: (_) => FlLine(
+          color: gridColor,
           strokeWidth: 1,
         ),
       ),
@@ -168,7 +175,7 @@ class WeeklyStudyChart extends StatelessWidget {
               child: Text(
                 '${value.toInt()}m',
                 style: StatsStyle.captionStyle(context).copyWith(
-                  color: StatsStyle.chartAxisLabel,
+                  color: axisLabelColor,
                 ),
               ),
             ),
@@ -191,9 +198,7 @@ class WeeklyStudyChart extends StatelessWidget {
                 child: Text(
                   weekdayShortLabel(dailyStats[index].date),
                   style: StatsStyle.captionStyle(context).copyWith(
-                    color: isToday
-                        ? StatsStyle.chartBarHighlight
-                        : StatsStyle.chartAxisLabel,
+                    color: isToday ? highlightLabelColor : axisLabelColor,
                     fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
                   ),
                 ),
@@ -205,7 +210,7 @@ class WeeklyStudyChart extends StatelessWidget {
       barTouchData: BarTouchData(
         enabled: true,
         touchTooltipData: BarTouchTooltipData(
-          getTooltipColor: (_) => StatsStyle.chartTooltipBackground,
+          getTooltipColor: (_) => tooltipBg,
           tooltipPadding: const EdgeInsets.symmetric(
             horizontal: 10,
             vertical: 8,
@@ -217,8 +222,8 @@ class WeeklyStudyChart extends StatelessWidget {
             return BarTooltipItem(
               '${formatChartTooltipDate(day.date)}\n'
               '${formatStudyDuration(Duration(minutes: rod.toY.round()))}',
-              const TextStyle(
-                color: StatsStyle.onDark,
+              TextStyle(
+                color: tooltipFg,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -254,12 +259,12 @@ class _ChartEmptyState extends StatelessWidget {
             width: StatsStyle.minTouchTarget,
             height: StatsStyle.minTouchTarget,
             decoration: BoxDecoration(
-              color: StatsStyle.panelSurface,
+              color: StatsStyle.panelSurfaceOf(context),
               borderRadius: BorderRadius.circular(StatsStyle.radiusPanel),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.insights_outlined,
-              color: StatsStyle.iconMuted,
+              color: StatsStyle.iconMutedOf(context),
               size: 24,
             ),
           ),

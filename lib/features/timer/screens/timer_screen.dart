@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../models/session_model.dart';
 import '../providers/pomodoro_provider.dart';
 import '../providers/session_provider.dart';
@@ -216,6 +217,7 @@ class _TimerViewState extends State<_TimerView> {
 
   Future<void> _confirmDelete(SessionModel session) async {
     final provider = context.read<SessionProvider>();
+    final colors = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -228,6 +230,10 @@ class _TimerViewState extends State<_TimerView> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
             child: const Text('Hapus'),
           ),
         ],
@@ -300,10 +306,26 @@ class _TimerViewState extends State<_TimerView> {
   Widget _buildTimerCard(BuildContext context, PomodoroProvider pomodoro) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = scheme.primary;
+    final categories = AppCategoryColors.of(context);
+
+    final (statusBg, statusFg) = switch ((pomodoro.isRunning, pomodoro.isPaused, pomodoro.isFinished)) {
+      (true, _, _) || (_, _, true) => (
+        categories.focusContainer,
+        categories.focusOnContainer,
+      ),
+      (_, true, _) => (
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      _ => (
+        scheme.surfaceContainerLow,
+        scheme.onSurfaceVariant,
+      ),
+    };
 
     return Card(
       margin: EdgeInsets.zero,
+      color: scheme.surfaceContainerLowest,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
@@ -316,14 +338,14 @@ class _TimerViewState extends State<_TimerView> {
                 Icon(
                   Icons.timer_outlined,
                   size: 20,
-                  color: accent,
+                  color: scheme.tertiary,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'Waktu Belajar',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: accent,
+                    color: AppColors.tertiaryText,
                   ),
                 ),
               ],
@@ -345,16 +367,31 @@ class _TimerViewState extends State<_TimerView> {
               value: pomodoro.progress,
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
+              color: scheme.tertiary,
               backgroundColor: scheme.surfaceContainerHighest,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    _statusLabel(pomodoro),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _statusLabel(pomodoro),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: statusFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -362,11 +399,12 @@ class _TimerViewState extends State<_TimerView> {
                   '${(pomodoro.progress * 100).round()}%',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               'Durasi timer: ${pomodoro.duration.inMinutes} menit',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -392,10 +430,15 @@ class _TimerViewState extends State<_TimerView> {
   /// berbagi baris agar label tidak terpotong.
   Widget _buildControls(BuildContext context, PomodoroProvider pomodoro) {
     final theme = Theme.of(context);
-    final filledStyle = FilledButton.styleFrom(
+    final scheme = theme.colorScheme;
+    final focusStartStyle = FilledButton.styleFrom(
       minimumSize: const Size(0, 48),
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      textStyle: theme.textTheme.labelLarge,
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+      backgroundColor: scheme.tertiary,
+      foregroundColor: scheme.onTertiary,
     );
     final outlinedStyle = OutlinedButton.styleFrom(
       minimumSize: const Size(0, 48),
@@ -406,9 +449,8 @@ class _TimerViewState extends State<_TimerView> {
       minimumSize: const Size(0, 48),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       textStyle: theme.textTheme.labelLarge,
-      foregroundColor: theme.colorScheme.error,
-      disabledForegroundColor:
-          theme.colorScheme.onSurface.withValues(alpha: 0.38),
+      foregroundColor: scheme.error,
+      disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
     );
 
     final startButton = FilledButton.icon(
@@ -417,7 +459,7 @@ class _TimerViewState extends State<_TimerView> {
           : pomodoro.start,
       icon: const Icon(Icons.play_arrow),
       label: Text(pomodoro.isPaused ? 'Lanjut' : 'Mulai'),
-      style: filledStyle,
+      style: focusStartStyle,
     );
     final pauseButton = OutlinedButton.icon(
       onPressed: pomodoro.isRunning ? pomodoro.pause : null,
@@ -523,16 +565,18 @@ class _TimerViewState extends State<_TimerView> {
     DateFormat dateFormat,
   ) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final categories = AppCategoryColors.of(context);
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       elevation: 0,
-      color: theme.colorScheme.surfaceContainerLow,
+      color: colors.surfaceContainerLow,
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.secondaryContainer,
+          backgroundColor: categories.focusContainer,
           child: Icon(
             Icons.menu_book_outlined,
-            color: theme.colorScheme.onSecondaryContainer,
+            color: categories.focusOnContainer,
           ),
         ),
         title: Text(
@@ -548,12 +592,12 @@ class _TimerViewState extends State<_TimerView> {
           children: [
             IconButton(
               tooltip: 'Ubah judul',
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(Icons.edit_outlined, color: colors.primary),
               onPressed: () => _editTitle(session),
             ),
             IconButton(
               tooltip: 'Hapus',
-              icon: const Icon(Icons.delete_outline),
+              icon: Icon(Icons.delete_outline, color: colors.error),
               onPressed: () => _confirmDelete(session),
             ),
           ],

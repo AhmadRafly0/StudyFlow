@@ -164,6 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Menampilkan dialog konfirmasi lalu menjalankan logout bila disetujui.
   Future<void> _askLogout() async {
     if (_isLoggingOut) return;
+    final colors = Theme.of(context).colorScheme;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -180,6 +181,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             FilledButton(
               key: const Key('profile-logout-confirm'),
               onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.error,
+                foregroundColor: colors.onError,
+              ),
               child: const Text('Logout'),
             ),
           ],
@@ -235,11 +240,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final joinedAt = _profile.joinedAt;
 
     return Scaffold(
-      backgroundColor: StatsStyle.pageBackground,
+      backgroundColor: StatsStyle.pageBackgroundOf(context),
       appBar: AppBar(
         title: const Text('Profil & Akun'),
-        backgroundColor: StatsStyle.pageBackground,
-        foregroundColor: StatsStyle.title,
+        backgroundColor: StatsStyle.pageBackgroundOf(context),
+        foregroundColor: StatsStyle.titleOf(context),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -260,7 +265,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: StatsStyle.sectionGap),
                         _buildMetricsCard(context),
                         const SizedBox(height: StatsStyle.sectionGap),
-                        const Divider(color: StatsStyle.divider, height: 1),
+                        Divider(
+                          color: StatsStyle.dividerOf(context),
+                          height: 1,
+                        ),
                         const SizedBox(height: StatsStyle.sectionGap),
                         Text(
                           'Informasi Akun',
@@ -296,13 +304,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             // Tombol logout dipin di bawah agar selalu terjangkau tanpa perlu
             // menggulir, sedangkan konten profil di atasnya tetap scrollable.
-            const Divider(color: StatsStyle.divider, height: 1),
+            Divider(color: StatsStyle.dividerOf(context), height: 1),
             Padding(
               padding: const EdgeInsets.all(StatsStyle.pagePadding),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
-                  child: _buildLogoutButton(),
+                  child: _buildLogoutButton(context),
                 ),
               ),
             ),
@@ -324,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.all(StatsStyle.cardPadding),
-          decoration: StatsStyle.cardDecoration(),
+          decoration: StatsStyle.cardDecorationOf(context),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -360,18 +368,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Avatar inisial, nama, email, dan tanggal bergabung.
   Widget _buildHeader(BuildContext context, String email, DateTime? joinedAt) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         CircleAvatar(
           key: const Key('profile-avatar'),
           radius: 48,
-          backgroundColor: StatsStyle.accent.withValues(alpha: 0.12),
+          backgroundColor: colors.primaryContainer,
           child: Text(
             _profile.initials,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.w700,
-              color: StatsStyle.accent,
+              color: colors.primary,
             ),
           ),
         ),
@@ -394,10 +403,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_today_outlined,
                 size: 16,
-                color: StatsStyle.iconMuted,
+                color: StatsStyle.iconMutedOf(context),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -434,7 +443,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label,
                 style: StatsStyle.bodyStyle(context).copyWith(
                   fontWeight: FontWeight.w600,
-                  color: StatsStyle.labelMuted,
+                  color: StatsStyle.labelMutedOf(context),
                 ),
               ),
             ),
@@ -457,17 +466,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(StatsStyle.cardPadding),
-      decoration: StatsStyle.cardDecoration(
-        color: StatsStyle.panelSurface,
+      decoration: StatsStyle.cardDecorationOf(
+        context,
+        color: StatsStyle.panelSurfaceOf(context),
         radius: StatsStyle.radiusPanel,
+        bordered: false,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.lock_outline_rounded,
             size: 20,
-            color: StatsStyle.iconMuted,
+            color: StatsStyle.iconMutedOf(context),
           ),
           const SizedBox(width: StatsStyle.elementGap),
           Expanded(
@@ -482,20 +493,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   /// Tombol logout penuh lebar dengan indikator loading saat proses.
-  Widget _buildLogoutButton() {
+  Widget _buildLogoutButton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
       height: StatsStyle.minTouchTarget,
       child: FilledButton.icon(
         key: const Key('profile-logout-button'),
         onPressed: _isLoggingOut ? null : _askLogout,
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.error,
+          foregroundColor: colors.onError,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(StatsStyle.radiusButton),
+          ),
+        ),
         icon: _isLoggingOut
-            ? const SizedBox(
+            ? SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
-                  key: Key('profile-logout-loading'),
+                  key: const Key('profile-logout-loading'),
                   strokeWidth: 2,
+                  color: colors.onError,
                 ),
               )
             : const Icon(Icons.logout_rounded),

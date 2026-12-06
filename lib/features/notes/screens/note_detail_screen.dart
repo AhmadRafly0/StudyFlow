@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/note_model.dart';
 import '../providers/note_provider.dart';
 import 'note_form_screen.dart';
@@ -71,6 +72,7 @@ class NoteDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final categories = AppCategoryColors.of(context);
 
     return Consumer<NoteProvider>(
       builder: (context, provider, child) {
@@ -104,13 +106,14 @@ class NoteDetailScreen extends StatelessWidget {
                           vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: colors.surfaceContainerHighest,
+                          color: categories.notesContainer,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           currentNote.subject,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
+                            color: categories.notesOnContainer,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -181,6 +184,7 @@ class NoteDetailScreen extends StatelessWidget {
                         onPressed: () => _deleteNote(context),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: colors.error,
+                          side: BorderSide(color: colors.error),
                         ),
                         child: const Text('Hapus catatan'),
                       ),

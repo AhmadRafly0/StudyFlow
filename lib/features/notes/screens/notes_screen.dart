@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/note_model.dart';
 import '../providers/note_provider.dart';
 import 'note_form_screen.dart';
@@ -223,7 +224,7 @@ class _NotesScreenState extends State<NotesScreen> {
                         )
                       : null,
                   filled: true,
-                  fillColor: colors.surface,
+                  fillColor: colors.surfaceContainerLowest,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -242,7 +243,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 isExpanded: true,
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: colors.surface,
+                  fillColor: colors.surfaceContainerLowest,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -313,9 +314,10 @@ class _NotesScreenState extends State<NotesScreen> {
   Widget _buildNoteCard(NoteModel note) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final categories = AppCategoryColors.of(context);
 
     return Card(
-      color: colors.surface,
+      color: colors.surfaceContainerLowest,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
@@ -331,13 +333,20 @@ class _NotesScreenState extends State<NotesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(note.title, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
 
-              Text(
-                note.subject,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.primary,
-                  fontWeight: FontWeight.w600,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: categories.notesContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  note.subject,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: categories.notesOnContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -390,7 +399,7 @@ class _NotesScreenState extends State<NotesScreen> {
           Icon(
             Icons.sticky_note_2_outlined,
             size: 55,
-            color: colors.onSurfaceVariant,
+            color: colors.secondary,
           ),
           const SizedBox(height: 12),
           Text(

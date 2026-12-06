@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/task_model.dart';
 import '../../../services/auth_service.dart';
 import '../providers/task_provider.dart';
@@ -18,8 +19,6 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> {
-  static const _ink = Color(0xFF333333);
-  static const _muted = Color(0xFF666666);
   static const _allPrioritiesValue = '';
 
   _TaskStatusFilter _statusFilter = _TaskStatusFilter.all;
@@ -64,6 +63,7 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Future<void> _deleteTask(String uid, TaskModel task) async {
+    final colors = Theme.of(context).colorScheme;
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -74,8 +74,12 @@ class _TasksScreenState extends State<TasksScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Batal'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
             child: const Text('Hapus'),
           ),
         ],
@@ -113,7 +117,6 @@ class _TasksScreenState extends State<TasksScreen> {
     final tasksStream = taskProvider.tasksFor(user.uid);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -147,9 +150,7 @@ class _TasksScreenState extends State<TasksScreen> {
                                 onRetry: taskProvider.refresh,
                               )
                             : !snapshot.hasData
-                            ? const Center(
-                                child: CircularProgressIndicator(color: _ink),
-                              )
+                            ? const Center(child: CircularProgressIndicator())
                             : _buildTaskList(
                                 tasks: tasks,
                                 uid: user.uid,
@@ -169,6 +170,7 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Widget _buildHeader(List<TaskModel>? tasks, {required bool hasError}) {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       height: 114,
       width: double.infinity,
@@ -177,20 +179,20 @@ class _TasksScreenState extends State<TasksScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'KULIAH / TUGAS',
               style: TextStyle(
-                color: Color(0xFF6B6B6B),
+                color: colors.onSurfaceVariant,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 height: 17 / 11,
               ),
             ),
             const SizedBox(height: 5),
-            const Text(
+            Text(
               'Tugas kuliah',
               style: TextStyle(
-                color: Color(0xFF292929),
+                color: colors.onSurface,
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
                 height: 34 / 28,
@@ -202,8 +204,8 @@ class _TasksScreenState extends State<TasksScreen> {
                   ? (hasError ? 'Tugas tidak tersedia' : 'Memuat tugas...')
                   : '${tasks.where((task) => !task.isDone).length} belum selesai  ·  '
                         '${tasks.where((task) => task.isDone).length} selesai',
-              style: const TextStyle(
-                color: _muted,
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
                 fontSize: 14,
                 height: 20 / 14,
               ),
@@ -219,6 +221,7 @@ class _TasksScreenState extends State<TasksScreen> {
     required int pendingCount,
     required int doneCount,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       height: 109,
       width: double.infinity,
@@ -278,7 +281,8 @@ class _TasksScreenState extends State<TasksScreen> {
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFBABABA)),
+                  color: colors.surfaceContainerLowest,
+                  border: Border.all(color: colors.outline),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
@@ -286,20 +290,28 @@ class _TasksScreenState extends State<TasksScreen> {
                   children: [
                     Text(
                       'Prioritas: ${_priorityFilter == null ? 'Semua' : taskPriorityLabel(_priorityFilter!)}',
-                      style: const TextStyle(
-                        color: Color(0xFF4D4D4D),
+                      style: TextStyle(
+                        color: colors.onSurface,
                         fontSize: 12,
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down, size: 18),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 18,
+                      color: colors.secondary,
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 5),
-            const Text(
+            Text(
               'Urutkan: deadline terdekat',
-              style: TextStyle(color: _muted, fontSize: 12, height: 18 / 12),
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 12,
+                height: 18 / 12,
+              ),
             ),
           ],
         ),
@@ -312,6 +324,7 @@ class _TasksScreenState extends State<TasksScreen> {
     required String uid,
     required int allCount,
   }) {
+    final colors = Theme.of(context).colorScheme;
     final visibleTasks = tasks.where((task) {
       final statusMatches = switch (_statusFilter) {
         _TaskStatusFilter.all => true,
@@ -325,10 +338,10 @@ class _TasksScreenState extends State<TasksScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
       children: [
-        const Text(
+        Text(
           'DAFTAR TUGAS',
           style: TextStyle(
-            color: _muted,
+            color: colors.onSurfaceVariant,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             height: 17 / 11,
@@ -343,7 +356,7 @@ class _TasksScreenState extends State<TasksScreen> {
                   ? 'Belum ada tugas. Tambahkan tugas pertamamu.'
                   : 'Tidak ada tugas yang cocok dengan filter.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _muted, fontSize: 14),
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 14),
             ),
           )
         else
@@ -361,6 +374,7 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Widget _buildAddButton() {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       height: 77,
       width: double.infinity,
@@ -376,10 +390,10 @@ class _TasksScreenState extends State<TasksScreen> {
               child: FilledButton(
                 onPressed: _openForm,
                 style: FilledButton.styleFrom(
-                  backgroundColor: _ink,
-                  foregroundColor: Colors.white,
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppTheme.radius),
                   ),
                   padding: EdgeInsets.zero,
                 ),
@@ -411,15 +425,20 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       height: 32,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: selected ? const Color(0xFF333333) : Colors.white,
-          foregroundColor: selected ? Colors.white : const Color(0xFF4D4D4D),
+          backgroundColor: selected
+              ? colors.primary
+              : colors.surfaceContainerLowest,
+          foregroundColor: selected
+              ? colors.onPrimary
+              : colors.onSurfaceVariant,
           side: BorderSide(
-            color: selected ? const Color(0xFF333333) : const Color(0xFFBABABA),
+            color: selected ? colors.primary : colors.outlineVariant,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           minimumSize: Size.zero,
@@ -448,15 +467,39 @@ class _TaskCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
+  (Color, Color) _priorityColors(AppCategoryColors categories) {
+    return switch (task.priority) {
+      TaskPriority.high => (
+        categories.tasksContainer,
+        categories.tasksOnContainer,
+      ),
+      TaskPriority.low => (
+        categories.focusContainer,
+        categories.focusOnContainer,
+      ),
+      _ => (
+        categories.notesContainer,
+        categories.notesOnContainer,
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final categories = AppCategoryColors.of(context);
     final done = task.isDone;
+    final isOverdue = !done && task.deadline.isBefore(DateTime.now());
+    final (priorityBg, priorityFg) = _priorityColors(categories);
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: done ? const Color(0xFFF7F7F7) : Colors.white,
-        border: Border.all(color: const Color(0xFFC2C2C2)),
-        borderRadius: BorderRadius.circular(8),
+        color: done
+            ? colors.surfaceContainerLow
+            : colors.surfaceContainerLowest,
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,12 +517,17 @@ class _TaskCard extends StatelessWidget {
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color: done ? const Color(0xFF3D3D3D) : Colors.white,
-                      border: Border.all(color: const Color(0xFF595959)),
+                      color: done
+                          ? colors.primary
+                          : colors.surfaceContainerLowest,
+                      border: Border.all(
+                        color: done ? colors.primary : colors.outline,
+                        width: 1.5,
+                      ),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: done
-                        ? const Icon(Icons.check, color: Colors.white, size: 16)
+                        ? Icon(Icons.check, color: colors.onPrimary, size: 16)
                         : null,
                   ),
                 ),
@@ -491,9 +539,7 @@ class _TaskCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: done
-                        ? const Color(0xFF6B6B6B)
-                        : const Color(0xFF292929),
+                    color: done ? colors.onSurfaceVariant : colors.onSurface,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     height: 21 / 15,
@@ -508,8 +554,8 @@ class _TaskCard extends StatelessWidget {
             task.subject,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: _TasksScreenState._muted,
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
               fontSize: 12,
               height: 18 / 12,
             ),
@@ -520,20 +566,27 @@ class _TaskCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   formatTaskDeadline(task.deadline),
-                  style: const TextStyle(
-                    color: Color(0xFF474747),
+                  style: TextStyle(
+                    color: isOverdue ? colors.error : colors.onSurfaceVariant,
                     fontSize: 12,
                     height: 18 / 12,
                   ),
                 ),
               ),
-              Text(
-                taskPriorityLabel(task.priority),
-                style: const TextStyle(
-                  color: Color(0xFF595959),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  height: 17 / 11,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: priorityBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  taskPriorityLabel(task.priority),
+                  style: TextStyle(
+                    color: priorityFg,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    height: 17 / 11,
+                  ),
                 ),
               ),
             ],
@@ -544,16 +597,27 @@ class _TaskCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   done ? 'Selesai' : 'Belum selesai',
-                  style: const TextStyle(
-                    color: Color(0xFF666666),
+                  style: TextStyle(
+                    color: done
+                        ? categories.focusOnContainer
+                        : colors.onSurfaceVariant,
                     fontSize: 11,
+                    fontWeight: done ? FontWeight.w600 : FontWeight.w400,
                     height: 17 / 11,
                   ),
                 ),
               ),
-              _TextAction(label: 'Edit', onPressed: onEdit),
+              _TextAction(
+                label: 'Edit',
+                color: colors.primary,
+                onPressed: onEdit,
+              ),
               const SizedBox(width: 14),
-              _TextAction(label: 'Hapus', onPressed: onDelete),
+              _TextAction(
+                label: 'Hapus',
+                color: colors.error,
+                onPressed: onDelete,
+              ),
             ],
           ),
         ],
@@ -563,9 +627,14 @@ class _TaskCard extends StatelessWidget {
 }
 
 class _TextAction extends StatelessWidget {
-  const _TextAction({required this.label, required this.onPressed});
+  const _TextAction({
+    required this.label,
+    required this.color,
+    required this.onPressed,
+  });
 
   final String label;
+  final Color color;
   final VoidCallback onPressed;
 
   @override
@@ -576,10 +645,10 @@ class _TextAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF292929),
+          style: TextStyle(
+            color: color,
             fontSize: 11,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

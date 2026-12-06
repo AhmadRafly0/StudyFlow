@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../models/stats_summary.dart';
 import '../theme/stats_style.dart';
 import '../utils/stats_utils.dart';
@@ -19,6 +20,9 @@ class StatsSummaryCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final categories = AppCategoryColors.of(context);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -26,6 +30,8 @@ class StatsSummaryCards extends StatelessWidget {
         _SummaryCard(
           cardKey: const Key('stats-summary-study-card'),
           icon: Icons.timer_outlined,
+          iconBackgroundColor: categories.focusContainer,
+          iconColor: categories.focusOnContainer,
           title: 'Total Jam Belajar Minggu Ini',
           value: formatStudyDuration(summary.totalDuration),
           caption: '${summary.totalSessions} sesi • 7 hari terakhir',
@@ -34,6 +40,8 @@ class StatsSummaryCards extends StatelessWidget {
         _SummaryCard(
           cardKey: const Key('stats-summary-tasks-card'),
           icon: Icons.checklist_rounded,
+          iconBackgroundColor: colors.primaryContainer,
+          iconColor: colors.primary,
           title: 'Persentase Tugas Selesai',
           value: '${summary.completionPercentage}%',
           caption: summary.totalTasks == 0
@@ -52,6 +60,8 @@ class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.cardKey,
     required this.icon,
+    required this.iconBackgroundColor,
+    required this.iconColor,
     required this.title,
     required this.value,
     required this.caption,
@@ -63,6 +73,12 @@ class _SummaryCard extends StatelessWidget {
 
   /// Ikon dekoratif di sisi kiri judul.
   final IconData icon;
+
+  /// Warna latar kotak ikon.
+  final Color iconBackgroundColor;
+
+  /// Warna ikon di dalam kotak ikon.
+  final Color iconColor;
 
   /// Judul kartu, mis. "Total Jam Belajar Minggu Ini".
   final String title;
@@ -86,7 +102,7 @@ class _SummaryCard extends StatelessWidget {
       key: cardKey,
       width: double.infinity,
       padding: const EdgeInsets.all(StatsStyle.cardPadding),
-      decoration: StatsStyle.cardDecoration(),
+      decoration: StatsStyle.cardDecorationOf(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,10 +114,10 @@ class _SummaryCard extends StatelessWidget {
                 width: StatsStyle.minTouchTarget,
                 height: StatsStyle.minTouchTarget,
                 decoration: BoxDecoration(
-                  color: StatsStyle.panelSurface,
+                  color: iconBackgroundColor,
                   borderRadius: BorderRadius.circular(StatsStyle.radiusPanel),
                 ),
-                child: Icon(icon, size: 24, color: StatsStyle.iconMuted),
+                child: Icon(icon, size: 24, color: iconColor),
               ),
               const SizedBox(width: StatsStyle.elementGap),
               Expanded(
@@ -111,7 +127,7 @@ class _SummaryCard extends StatelessWidget {
                     Text(
                       title,
                       style: StatsStyle.bodyStyle(context).copyWith(
-                        color: StatsStyle.labelMuted,
+                        color: StatsStyle.labelMutedOf(context),
                         fontWeight: FontWeight.w500,
                       ),
                       maxLines: 2,
@@ -165,6 +181,9 @@ class _SegmentedProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clamped = value.clamp(0.0, 1.0).toDouble();
+    final valueColor = StatsStyle.progressValueOf(context);
+    final trackColor = StatsStyle.progressTrackOf(context);
+
     return Row(
       children: List<Widget>.generate(_segmentCount, (index) {
         final filledFactor = (clamped * _segmentCount - index)
@@ -184,12 +203,12 @@ class _SegmentedProgressBar extends StatelessWidget {
                     if (filled > 0)
                       Expanded(
                         flex: filled,
-                        child: Container(color: StatsStyle.progressValue),
+                        child: Container(color: valueColor),
                       ),
                     if (empty > 0)
                       Expanded(
                         flex: empty,
-                        child: Container(color: StatsStyle.progressTrack),
+                        child: Container(color: trackColor),
                       ),
                   ],
                 ),

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/schedule_model.dart';
 import '../../../models/task_model.dart';
 import '../../../services/auth_service.dart';
@@ -384,14 +385,20 @@ class _QuoteCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Kutipan Hari Ini', style: theme.textTheme.bodyMedium),
+          Text(
+            'Kutipan Hari Ini',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 8),
           FutureBuilder<Quote>(
             future: future,
@@ -473,55 +480,100 @@ class _ScheduleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final categories = AppCategoryColors.of(context);
 
-    final background = item.color == 0
-        ? colors.surfaceContainerLow
-        : Color(item.color);
-    // Warna teks otomatis menyesuaikan terang/gelapnya kartu
-    final isDark =
-        ThemeData.estimateBrightnessForColor(background) == Brightness.dark;
-    final mainText = isDark ? Colors.white : colors.onSurface;
-    final subText = isDark ? Colors.white70 : colors.onSurfaceVariant;
+    final accentColor = item.color == 0 ? colors.primary : Color(item.color);
     final room = item.room.trim();
     final roomLabel = room.isEmpty ? 'Ruangan belum ditentukan' : room;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
-        color: background,
+        color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            item.subject,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(color: mainText),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(
-                '${item.startTime}–${item.endTime}',
-                style: theme.textTheme.bodyMedium?.copyWith(color: subText),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  roomLabel,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: subText),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Container(
+              width: 5,
+              decoration: BoxDecoration(
+                color: accentColor,
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(12),
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 16, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: categories.scheduleContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.calendar_today_outlined,
+                            size: 15,
+                            color: categories.scheduleOnContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            item.subject,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.access_time,
+                          size: 14,
+                          color: colors.secondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${item.startTime}–${item.endTime}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            roomLabel,
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -572,16 +624,27 @@ class _TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final categories = AppCategoryColors.of(context);
     final isOverdue = !item.isDone && item.deadline.isBefore(now);
     final subject = item.subject.trim();
+
+    final (statusBg, statusFg, statusText) = item.isDone
+        ? (categories.focusContainer, categories.focusOnContainer, 'Selesai')
+        : isOverdue
+        ? (categories.tasksContainer, categories.tasksOnContainer, 'Terlambat')
+        : (
+            colors.surfaceContainerLow,
+            colors.onSurfaceVariant,
+            'Belum selesai',
+          );
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(4, 8, 16, 12),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outline),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,16 +682,25 @@ class _TaskCard extends StatelessWidget {
                   Text(
                     _formatDeadline(item.deadline),
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: isOverdue ? colors.error : null,
+                      color: isOverdue ? colors.error : colors.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.isDone
-                        ? 'Selesai'
-                        : (isOverdue ? 'Terlambat' : 'Belum selesai'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isOverdue ? colors.error : colors.onSurfaceVariant,
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      statusText,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: statusFg,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -651,6 +723,7 @@ class _SectionLoading extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 24),
       decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.outlineVariant),
       ),
@@ -682,6 +755,7 @@ class _SectionError extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.outlineVariant),
       ),
@@ -715,12 +789,13 @@ class _EmptyState extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 24),
       decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 32, color: colors.onSurfaceVariant),
+          Icon(icon, size: 32, color: colors.secondary),
           const SizedBox(height: 8),
           Text(message, style: TextStyle(color: colors.onSurfaceVariant)),
         ],

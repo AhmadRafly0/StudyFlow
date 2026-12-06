@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/theme/app_theme.dart';
+
 /// Dokumen: users/{uid}/schedules/{scheduleId}
 class ScheduleModel {
   final String id;
@@ -34,7 +36,7 @@ class ScheduleModel {
       day: (data['day'] as num?)?.toInt() ?? 1,
       startTime: data['startTime'] as String? ?? '',
       endTime: data['endTime'] as String? ?? '',
-      color: (data['color'] as num?)?.toInt() ?? 0xFF2196F3,
+      color: (data['color'] as num?)?.toInt() ?? AppColors.defaultScheduleColor,
       room: data['room'] as String? ?? '',
     );
   }

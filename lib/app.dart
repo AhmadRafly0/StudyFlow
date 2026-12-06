@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/theme/app_theme.dart';
 import 'features/auth/auth_gate.dart';
 import 'features/notes/providers/note_provider.dart';
 import 'features/schedule/providers/schedule_provider.dart';
@@ -33,10 +34,8 @@ class StudyFlowApp extends StatelessWidget {
       child: MaterialApp(
         title: 'StudyFlow',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.light,
+        themeMode: ThemeMode.light,
         home: const AuthGate(),
       ),
     );

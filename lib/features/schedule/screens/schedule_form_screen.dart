@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
 
@@ -24,7 +25,7 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
   late final TextEditingController _roomController;
 
   int _selectedDay = 1;
-  int _selectedColor = 0xFF2196F3;
+  int _selectedColor = AppColors.defaultScheduleColor;
 
   TimeOfDay _startTime = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 9, minute: 0);
@@ -39,17 +40,6 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
     'Jumat',
     'Sabtu',
     'Minggu',
-  ];
-
-  final List<int> _colors = const [
-    0xFF2196F3,
-    0xFF4CAF50,
-    0xFFFF9800,
-    0xFFE57373,
-    0xFF9575CD,
-    0xFF26A69A,
-    0xFFEC407A,
-    0xFF78909C,
   ];
 
   bool get _isEditing => widget.schedule != null;
@@ -197,19 +187,14 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final palette = AppColors.schedulePalette.contains(_selectedColor)
+        ? AppColors.schedulePalette
+        : <int>[_selectedColor, ...AppColors.schedulePalette];
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F8F8),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8F8F8),
-        elevation: 0,
-        foregroundColor: const Color(0xFF222222),
-        title: Text(
-          _isEditing ? 'Edit Jadwal' : 'Tambah Jadwal',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        title: Text(_isEditing ? 'Edit Jadwal' : 'Tambah Jadwal'),
       ),
       body: SafeArea(
         child: Form(
@@ -217,14 +202,15 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              _buildSectionTitle('Informasi Mata Kuliah'),
+              _buildSectionTitle(context, 'Informasi Mata Kuliah'),
               const SizedBox(height: 12),
 
-              _buildLabel('Nama Mata Kuliah'),
+              _buildLabel(context, 'Nama Mata Kuliah'),
               TextFormField(
                 controller: _subjectController,
                 textCapitalization: TextCapitalization.words,
                 decoration: _inputDecoration(
+                  context,
                   hint: 'Contoh: Pemrograman Mobile',
                   icon: Icons.menu_book_outlined,
                 ),
@@ -238,10 +224,11 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
 
               const SizedBox(height: 20),
 
-              _buildLabel('Hari'),
+              _buildLabel(context, 'Hari'),
               DropdownButtonFormField<int>(
                 initialValue: _selectedDay,
                 decoration: _inputDecoration(
+                  context,
                   hint: 'Pilih hari',
                   icon: Icons.calendar_today_outlined,
                 ),
@@ -262,13 +249,14 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
               ),
 
               const SizedBox(height: 24),
-              _buildSectionTitle('Waktu Perkuliahan'),
+              _buildSectionTitle(context, 'Waktu Perkuliahan'),
               const SizedBox(height: 12),
 
               Row(
                 children: [
                   Expanded(
                     child: _buildTimeField(
+                      context,
                       label: 'Jam Mulai',
                       time: _startTime,
                       onTap: () => _selectTime(isStart: true),
@@ -277,6 +265,7 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildTimeField(
+                      context,
                       label: 'Jam Selesai',
                       time: _endTime,
                       onTap: () => _selectTime(isStart: false),
@@ -286,28 +275,33 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
               ),
 
               const SizedBox(height: 24),
-              _buildSectionTitle('Lokasi Perkuliahan'),
+              _buildSectionTitle(context, 'Lokasi Perkuliahan'),
               const SizedBox(height: 12),
 
-              _buildLabel('Ruangan'),
+              _buildLabel(context, 'Ruangan'),
               TextFormField(
                 controller: _roomController,
                 textCapitalization: TextCapitalization.words,
                 decoration: _inputDecoration(
+                  context,
                   hint: 'Contoh: Lab A / Ruang 301',
                   icon: Icons.location_on_outlined,
                 ),
               ),
 
               const SizedBox(height: 24),
-              _buildSectionTitle('Warna Jadwal'),
+              _buildSectionTitle(context, 'Warna Jadwal'),
               const SizedBox(height: 12),
 
               Wrap(
                 spacing: 14,
                 runSpacing: 14,
-                children: _colors.map((colorValue) {
+                children: palette.map((colorValue) {
                   final isSelected = _selectedColor == colorValue;
+                  final swatch = Color(colorValue);
+                  final isDarkSwatch =
+                      ThemeData.estimateBrightnessForColor(swatch) ==
+                      Brightness.dark;
 
                   return GestureDetector(
                     onTap: () {
@@ -319,19 +313,21 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: Color(colorValue),
+                        color: swatch,
                         shape: BoxShape.circle,
                         border: isSelected
                             ? Border.all(
-                                color: const Color(0xFF222222),
+                                color: colors.onSurface,
                                 width: 3,
                               )
                             : null,
                       ),
                       child: isSelected
-                          ? const Icon(
+                          ? Icon(
                               Icons.check,
-                              color: Colors.white,
+                              color: isDarkSwatch
+                                  ? colors.onPrimary
+                                  : colors.onSurface,
                               size: 20,
                             )
                           : null,
@@ -344,23 +340,22 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
 
               SizedBox(
                 height: 52,
-                child: ElevatedButton(
+                child: FilledButton(
                   onPressed: _isSaving ? null : _saveSchedule,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF222222),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                     elevation: 0,
                   ),
                   child: _isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 22,
                           height: 22,
                           child: CircularProgressIndicator(
-                            color: Colors.white,
+                            color: colors.onPrimary,
                             strokeWidth: 2,
                           ),
                         )
@@ -380,106 +375,112 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final colors = Theme.of(context).colorScheme;
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w700,
-        color: Color(0xFF222222),
+        color: colors.onSurface,
       ),
     );
   }
 
-  Widget _buildLabel(String label) {
+  Widget _buildLabel(BuildContext context, String label) {
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
-          color: Color(0xFF555555),
+          color: colors.onSurfaceVariant,
         ),
       ),
     );
   }
 
-  InputDecoration _inputDecoration({
+  InputDecoration _inputDecoration(
+    BuildContext context, {
     required String hint,
     required IconData icon,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return InputDecoration(
       hintText: hint,
       prefixIcon: Icon(
         icon,
         size: 20,
-        color: const Color(0xFF777777),
+        color: colors.secondary,
       ),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: colors.surfaceContainerLowest,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 14,
         vertical: 15,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE5E5E5)),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE5E5E5)),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: Color(0xFF222222),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(
+          color: colors.primary,
           width: 1.5,
         ),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.red),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.error),
       ),
     );
   }
 
-  Widget _buildTimeField({
+  Widget _buildTimeField(
+    BuildContext context, {
     required String label,
     required TimeOfDay time,
     required VoidCallback onTap,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel(label),
+        _buildLabel(context, label),
         InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 16,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE5E5E5)),
+              color: colors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(AppTheme.radius),
+              border: Border.all(color: colors.outlineVariant),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.access_time,
                   size: 19,
-                  color: Color(0xFF777777),
+                  color: colors.secondary,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   _formatTime(time),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF222222),
+                    color: colors.onSurface,
                   ),
                 ),
               ],

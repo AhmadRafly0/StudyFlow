@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../models/task_model.dart';
 import '../../../services/auth_service.dart';
 import '../providers/task_provider.dart';
@@ -17,8 +18,6 @@ class TaskFormScreen extends StatefulWidget {
 }
 
 class _TaskFormScreenState extends State<TaskFormScreen> {
-  static const _ink = Color(0xFF333333);
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _subjectController;
@@ -135,8 +134,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -151,21 +150,21 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                   children: [
                     InkWell(
                       onTap: () => Navigator.of(context).maybePop(),
-                      child: const Text(
+                      child: Text(
                         '‹  Kembali',
                         style: TextStyle(
-                          color: Color(0xFF292929),
+                          color: colors.primary,
                           fontSize: 13,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                           height: 19 / 13,
                         ),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Tambah / edit tugas',
                       style: TextStyle(
-                        color: Color(0xFF292929),
+                        color: colors.onSurface,
                         fontSize: 25,
                         fontWeight: FontWeight.w700,
                         height: 31 / 25,
@@ -220,20 +219,20 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                 child: FilledButton(
                   onPressed: _isSaving ? null : _save,
                   style: FilledButton.styleFrom(
-                    backgroundColor: _ink,
-                    foregroundColor: Colors.white,
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppTheme.radius),
                     ),
                   ),
                   child: _isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: colors.onPrimary,
                           ),
                         )
                       : const Text(
@@ -258,6 +257,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     required TextCapitalization capitalization,
     required String? Function(String?) validator,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -267,12 +267,12 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           controller: controller,
           textCapitalization: capitalization,
           textInputAction: TextInputAction.next,
-          style: const TextStyle(
-            color: Color(0xFF292929),
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 14,
             height: 20 / 14,
           ),
-          decoration: _inputDecoration(),
+          decoration: _inputDecoration(context),
           validator: validator,
         ),
       ],
@@ -280,6 +280,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   }
 
   Widget _buildDeadlineField() {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -287,29 +288,30 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         const SizedBox(height: 8),
         InkWell(
           onTap: _selectDeadline,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
           child: Container(
             height: 50,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFB3B3B3)),
-              borderRadius: BorderRadius.circular(6),
+              color: colors.surfaceContainerLowest,
+              border: Border.all(color: colors.outlineVariant),
+              borderRadius: BorderRadius.circular(AppTheme.radius),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     formatTaskDate(_deadline),
-                    style: const TextStyle(
-                      color: Color(0xFF292929),
+                    style: TextStyle(
+                      color: colors.onSurface,
                       fontSize: 14,
                       height: 20 / 14,
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.calendar_month_outlined,
-                  color: Color(0xFF404040),
+                  color: colors.secondary,
                   size: 17,
                 ),
               ],
@@ -352,6 +354,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   }
 
   Widget _buildDoneCheckbox() {
+    final colors = Theme.of(context).colorScheme;
     return Semantics(
       checked: _isDone,
       label: 'Tandai sebagai selesai',
@@ -363,19 +366,22 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                color: _isDone ? _ink : Colors.white,
-                border: Border.all(color: const Color(0xFF595959)),
+                color: _isDone ? colors.primary : colors.surfaceContainerLowest,
+                border: Border.all(
+                  color: _isDone ? colors.primary : colors.outline,
+                  width: 1.5,
+                ),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: _isDone
-                  ? const Icon(Icons.check, color: Colors.white, size: 16)
+                  ? Icon(Icons.check, color: colors.onPrimary, size: 16)
                   : null,
             ),
             const SizedBox(width: 10),
-            const Text(
+            Text(
               'Tandai sebagai selesai',
               style: TextStyle(
-                color: Color(0xFF292929),
+                color: colors.onSurface,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 height: 19 / 13,
@@ -387,18 +393,28 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     );
   }
 
-  InputDecoration _inputDecoration() {
+  InputDecoration _inputDecoration(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return InputDecoration(
       isDense: true,
+      filled: true,
+      fillColor: colors.surfaceContainerLowest,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.outline),
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFB3B3B3)),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: _ink),
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radius),
+        borderSide: BorderSide(color: colors.error),
       ),
       errorMaxLines: 2,
     );
@@ -412,10 +428,11 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Text(
       label,
-      style: const TextStyle(
-        color: Color(0xFF292929),
+      style: TextStyle(
+        color: colors.onSurface,
         fontSize: 13,
         fontWeight: FontWeight.w600,
         height: 19 / 13,
@@ -437,6 +454,7 @@ class _PriorityButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Expanded(
       child: SizedBox(
         height: 42,
@@ -444,19 +462,19 @@ class _PriorityButton extends StatelessWidget {
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
             backgroundColor: selected
-                ? _TaskFormScreenState._ink
-                : Colors.white,
-            foregroundColor: selected ? Colors.white : const Color(0xFF404040),
+                ? colors.primary
+                : colors.surfaceContainerLowest,
+            foregroundColor: selected
+                ? colors.onPrimary
+                : colors.onSurfaceVariant,
             side: BorderSide(
-              color: selected
-                  ? _TaskFormScreenState._ink
-                  : const Color(0xFFB8B8B8),
+              color: selected ? colors.primary : colors.outlineVariant,
             ),
             padding: EdgeInsets.zero,
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
           child: Text(

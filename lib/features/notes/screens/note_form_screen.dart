@@ -188,10 +188,13 @@ class _NoteFormScreenState extends State<NoteFormScreen> {
               child: FilledButton(
                 onPressed: _isSaving ? null : _saveNote,
                 child: _isSaving
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 22,
                         width: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.onPrimary,
+                        ),
                       )
                     : Text(_isEditing ? 'Simpan perubahan' : 'Simpan catatan'),
               ),
@@ -226,7 +229,7 @@ class _NoteFormScreenState extends State<NoteFormScreen> {
     return InputDecoration(
       hintText: hint,
       filled: true,
-      fillColor: colors.surface,
+      fillColor: colors.surfaceContainerLowest,
       contentPadding: const EdgeInsets.all(14),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
