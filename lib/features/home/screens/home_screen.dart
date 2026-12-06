@@ -1,59 +1,14 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../models/schedule_model.dart';
+import '../../../models/task_model.dart';
+import '../../../services/auth_service.dart';
 import '../../../services/quote_service.dart';
-
-// =====================================================================
-// DATA TAMPILAN BERANDA
-// ---------------------------------------------------------------------
-// Checkpoint 2: masih memakai data contoh (dummy).
-// Checkpoint 3: ganti dengan data asli dari Provider milik Orang 3 & 4,
-// lalu ubah ScheduleModel / TaskModel menjadi kelas di bawah ini
-// (lihat TODO di _HomeScreenState).
-// =====================================================================
-
-class HomeScheduleItem {
-  final String subject;
-  final String startTime; // '08:00'
-  final String endTime; // '09:40'
-  final String room;
-
-  /// Diisi dari field `color` (int) koleksi schedules.
-  /// null = memakai warna kartu default dari tema.
-  final Color? color;
-
-  const HomeScheduleItem({
-    required this.subject,
-    required this.startTime,
-    required this.endTime,
-    required this.room,
-    this.color,
-  });
-}
-
-class HomeTaskItem {
-  final String id;
-  final String title;
-  final String subject;
-  final DateTime deadline;
-  final bool isDone;
-
-  const HomeTaskItem({
-    required this.id,
-    required this.title,
-    required this.subject,
-    required this.deadline,
-    required this.isDone,
-  });
-
-  HomeTaskItem copyWith({bool? isDone}) => HomeTaskItem(
-        id: id,
-        title: title,
-        subject: subject,
-        deadline: deadline,
-        isDone: isDone ?? this.isDone,
-      );
-}
+import '../../schedule/providers/schedule_provider.dart';
+import '../../tasks/providers/task_provider.dart';
+import '../../tasks/screens/task_form_screen.dart';
 
 // =====================================================================
 // LAYAR BERANDA
@@ -64,120 +19,286 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onSeeAllSchedule;
 
   /// Dipanggil saat "Lihat Semua" di bagian tugas ditekan,
-  /// juga dipakai tombol (+) sementara form tugas belum tersedia.
+  /// juga dipakai sebagai fallback tombol (+) bila provider belum tersedia.
   final VoidCallback? onSeeAllTasks;
 
-  const HomeScreen({super.key, this.onSeeAllSchedule, this.onSeeAllTasks});
+  /// Penyedia waktu opsional untuk pengujian deterministik.
+  final DateTime Function()? nowProvider;
+
+  /// Layanan kutipan opsional untuk pengujian.
+  final QuoteService? quoteService;
+
+  const HomeScreen({
+    super.key,
+    this.onSeeAllSchedule,
+    this.onSeeAllTasks,
+    this.nowProvider,
+    this.quoteService,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final QuoteService _quoteService = QuoteService();
+  late final QuoteService _quoteService;
   late Future<Quote> _quoteFuture;
-
-  // TODO (Checkpoint 3): ambil dari ScheduleProvider (Orang 4), filter
-  // `day == DateTime.now().weekday`, urutkan berdasarkan startTime.
-  final List<HomeScheduleItem> _todaySchedules = const [
-    HomeScheduleItem(
-      subject: 'Pemrograman Web',
-      startTime: '08:00',
-      endTime: '09:40',
-      room: 'Ruang A',
-    ),
-    HomeScheduleItem(
-      subject: 'Machine Learning',
-      startTime: '10:00',
-      endTime: '11:40',
-      room: 'Ruang B',
-    ),
-    HomeScheduleItem(
-      subject: 'Basis Data',
-      startTime: '13:00',
-      endTime: '14:40',
-      room: 'Ruang C',
-    ),
-  ];
-
-  // TODO (Checkpoint 3): ambil dari TaskProvider (Orang 3), filter
-  // `!isDone`, urutkan berdasarkan deadline, ambil 3 teratas.
-  late List<HomeTaskItem> _upcomingTasks;
+  final Set<String> _updatingTaskIds = <String>{};
 
   static const int _maxTasksShown = 3;
+
+  static T? _readOptional<T>(BuildContext context) {
+    try {
+      return context.read<T>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  static T? _watchOptional<T>(BuildContext context) {
+    try {
+      return context.watch<T>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  DateTime _now() => (widget.nowProvider ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
+    _quoteService = widget.quoteService ?? QuoteService();
     _quoteFuture = _quoteService.fetchRandomQuote();
 
-    final now = DateTime.now();
-    _upcomingTasks = [
-      HomeTaskItem(
-        id: 'dummy-1',
-        title: 'Laporan',
-        subject: 'Pemrograman Web',
-        deadline: DateTime(now.year, now.month, now.day, 23, 59),
-        isDone: false,
-      ),
-      HomeTaskItem(
-        id: 'dummy-2',
-        title: 'Kuis Bab 3',
-        subject: 'Machine Learning',
-        deadline: DateTime(now.year, now.month, now.day + 1, 10, 0),
-        isDone: false,
-      ),
-      HomeTaskItem(
-        id: 'dummy-3',
-        title: 'ERD Perpustakaan',
-        subject: 'Basis Data',
-        deadline: DateTime(now.year, now.month, now.day + 4, 23, 59),
-        isDone: false,
-      ),
-    ];
-  }
-
-  Future<void> _refresh() async {
-    final future = _quoteService.fetchRandomQuote();
-    setState(() => _quoteFuture = future);
-    await future;
-  }
-
-  void _toggleTask(HomeTaskItem task, bool? value) {
-    // TODO (Checkpoint 3): panggil fungsi update isDone milik TaskProvider
-    // (Orang 3), contoh: context.read<TaskProvider>().toggleDone(task.id);
-    setState(() {
-      _upcomingTasks = _upcomingTasks
-          .map((t) => t.id == task.id ? t.copyWith(isDone: value ?? false) : t)
-          .toList();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _readOptional<ScheduleProvider>(context)?.startListening();
     });
   }
 
+  Future<void> _refresh() async {
+    final quoteFuture = _quoteService.fetchRandomQuote();
+    setState(() {
+      _quoteFuture = quoteFuture;
+    });
+
+    final scheduleFuture = _readOptional<ScheduleProvider>(
+      context,
+    )?.startListening(force: true);
+    _readOptional<TaskProvider>(context)?.refresh();
+
+    await Future.wait<void>([
+      quoteFuture.then((_) {}),
+      ?scheduleFuture,
+    ]);
+  }
+
+  void _showSnackBar(String message, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+
+  Future<void> _toggleTask(String uid, TaskModel task, bool isDone) async {
+    final taskProvider = _readOptional<TaskProvider>(context);
+    if (taskProvider == null || _updatingTaskIds.contains(task.id)) return;
+
+    setState(() => _updatingTaskIds.add(task.id));
+    try {
+      await taskProvider.setTaskDone(
+        uid: uid,
+        taskId: task.id,
+        isDone: isDone,
+      );
+      if (!mounted) return;
+      if (isDone) {
+        _showSnackBar(
+          'Tugas "${task.title}" ditandai selesai',
+          action: SnackBarAction(
+            label: 'Batal',
+            onPressed: () {
+              if (!mounted) return;
+              _toggleTask(uid, task, false);
+            },
+          ),
+        );
+      }
+    } on FirebaseException catch (error) {
+      if (mounted) {
+        _showSnackBar(
+          'Gagal mengubah status tugas: ${error.message ?? error.code}',
+        );
+      }
+    } on StateError catch (error) {
+      if (mounted) {
+        _showSnackBar('Gagal mengubah status tugas: ${error.message}');
+      }
+    } catch (error) {
+      if (mounted) {
+        _showSnackBar('Gagal mengubah status tugas: $error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _updatingTaskIds.remove(task.id));
+      }
+    }
+  }
+
   void _onAddPressed() {
-    // TODO (Checkpoint 3): buka form tugas milik Orang 3, contoh:
-    // Navigator.push(context, MaterialPageRoute(builder: (_) => const TaskFormScreen()));
+    final authService = _readOptional<AuthService>(context);
+    final taskProvider = _readOptional<TaskProvider>(context);
+    if (authService != null && taskProvider != null) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const TaskFormScreen()),
+      );
+      return;
+    }
     widget.onSeeAllTasks?.call();
   }
 
-  String _userName() {
+  User? _currentUser(AuthService? authService) {
+    if (authService != null) return authService.currentUser;
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      final name = user?.displayName?.trim();
-      if (name != null && name.isNotEmpty) return name;
-      final email = user?.email;
-      if (email != null && email.contains('@')) return email.split('@').first;
+      return FirebaseAuth.instance.currentUser;
     } catch (_) {
-      // Firebase belum diinisialisasi (misal saat uji tampilan) → abaikan
+      // Firebase belum diinisialisasi (misal saat uji tampilan) -> abaikan
+      return null;
+    }
+  }
+
+  String _userName(AuthService? authService) {
+    final user = _currentUser(authService);
+    final name = user?.displayName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final email = user?.email?.trim();
+    if (email != null && email.contains('@')) {
+      final prefix = email.split('@').first.trim();
+      if (prefix.isNotEmpty) return prefix;
     }
     return 'User';
   }
 
+  Widget _buildScheduleSection(
+    ScheduleProvider? scheduleProvider,
+    DateTime now,
+  ) {
+    if (scheduleProvider == null) {
+      return const _EmptyState(
+        icon: Icons.event_available_outlined,
+        message: 'Tidak ada jadwal kuliah hari ini',
+      );
+    }
+
+    final todaySchedules =
+        List<ScheduleModel>.of(scheduleProvider.getSchedulesByDay(now.weekday))
+          ..sort((a, b) => a.startTime.compareTo(b.startTime));
+
+    if (scheduleProvider.isLoading && todaySchedules.isEmpty) {
+      return const _SectionLoading(key: Key('home-schedule-loading'));
+    }
+
+    if (scheduleProvider.errorMessage != null) {
+      return _SectionError(
+        key: const Key('home-schedule-error'),
+        message: scheduleProvider.errorMessage!,
+        onRetry: () => scheduleProvider.startListening(force: true),
+      );
+    }
+
+    if (todaySchedules.isEmpty) {
+      return const _EmptyState(
+        icon: Icons.event_available_outlined,
+        message: 'Tidak ada jadwal kuliah hari ini',
+      );
+    }
+
+    return Column(
+      children: [
+        for (var i = 0; i < todaySchedules.length; i++) ...[
+          if (i > 0) const SizedBox(height: 16),
+          _ScheduleCard(item: todaySchedules[i]),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildTasksSection(
+    TaskProvider? taskProvider,
+    String? uid,
+    DateTime now,
+  ) {
+    if (taskProvider == null || uid == null || uid.isEmpty) {
+      return const _EmptyState(
+        icon: Icons.task_alt,
+        message: 'Belum ada tugas',
+      );
+    }
+
+    return StreamBuilder<List<TaskModel>>(
+      stream: taskProvider.tasksFor(uid),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _SectionError(
+            key: const Key('home-tasks-error'),
+            message: 'Gagal memuat tugas: ${snapshot.error}',
+            onRetry: taskProvider.refresh,
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const _SectionLoading(key: Key('home-tasks-loading'));
+        }
+
+        final allTasks = snapshot.data ?? const <TaskModel>[];
+        final pendingTasks = allTasks.where((task) => !task.isDone).toList()
+          ..sort((a, b) => a.deadline.compareTo(b.deadline));
+        final tasksToShow = pendingTasks.take(_maxTasksShown).toList();
+
+        if (tasksToShow.isEmpty) {
+          return _EmptyState(
+            icon: allTasks.isEmpty
+                ? Icons.task_alt
+                : Icons.check_circle_outline,
+            message: allTasks.isEmpty
+                ? 'Belum ada tugas'
+                : 'Semua tugas sudah selesai',
+          );
+        }
+
+        return Column(
+          children: [
+            for (var i = 0; i < tasksToShow.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _TaskCard(
+                item: tasksToShow[i],
+                now: now,
+                isBusy: _updatingTaskIds.contains(tasksToShow[i].id),
+                onChanged: (value) => _toggleTask(
+                  uid,
+                  tasksToShow[i],
+                  value ?? !tasksToShow[i].isDone,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tasksToShow = _upcomingTasks.take(_maxTasksShown).toList();
+    final now = _now();
+    final authService = _readOptional<AuthService>(context);
+    final scheduleProvider = _watchOptional<ScheduleProvider>(context);
+    final taskProvider = _watchOptional<TaskProvider>(context);
+    final uid = _currentUser(authService)?.uid;
 
     return Scaffold(
       floatingActionButton: FloatingActionButton(
+        heroTag: 'home-add-fab',
         onPressed: _onAddPressed,
         tooltip: 'Tambah tugas',
         child: const Icon(Icons.add, size: 30),
@@ -193,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
             // Ruang bawah ekstra supaya kartu terakhir tidak tertutup FAB.
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
             children: [
-              _GreetingHeader(name: _userName()),
+              _GreetingHeader(name: _userName(authService), now: now),
               const SizedBox(height: 28),
               _QuoteCard(future: _quoteFuture),
               const SizedBox(height: 32),
@@ -204,17 +325,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 onSeeAll: widget.onSeeAllSchedule,
               ),
               const SizedBox(height: 12),
-              if (_todaySchedules.isEmpty)
-                const _EmptyState(
-                  icon: Icons.event_available_outlined,
-                  message: 'Tidak ada jadwal kuliah hari ini',
-                )
-              else
-                for (final schedule in _todaySchedules) ...[
-                  _ScheduleCard(item: schedule),
-                  const SizedBox(height: 16),
-                ],
-              const SizedBox(height: 16),
+              _buildScheduleSection(scheduleProvider, now),
+              const SizedBox(height: 32),
 
               // ---------- Tugas Terdekat ----------
               _SectionHeader(
@@ -222,19 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onSeeAll: widget.onSeeAllTasks,
               ),
               const SizedBox(height: 12),
-              if (tasksToShow.isEmpty)
-                const _EmptyState(
-                  icon: Icons.task_alt,
-                  message: 'Belum ada tugas',
-                )
-              else
-                for (final task in tasksToShow) ...[
-                  _TaskCard(
-                    item: task,
-                    onChanged: (value) => _toggleTask(task, value),
-                  ),
-                  const SizedBox(height: 12),
-                ],
+              _buildTasksSection(taskProvider, uid, now),
             ],
           ),
         ),
@@ -249,11 +349,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _GreetingHeader extends StatelessWidget {
   final String name;
+  final DateTime now;
 
-  const _GreetingHeader({required this.name});
+  const _GreetingHeader({required this.name, required this.now});
 
   String _greeting() {
-    final hour = DateTime.now().hour;
+    final hour = now.hour;
     if (hour >= 4 && hour < 11) return 'Selamat Pagi';
     if (hour >= 11 && hour < 15) return 'Selamat Siang';
     if (hour >= 15 && hour < 18) return 'Selamat Sore';
@@ -307,8 +408,12 @@ class _QuoteCard extends StatelessWidget {
                   ),
                 );
               }
-              final quote = snapshot.data ??
-                  const Quote(text: 'Tetap semangat belajar!', author: 'StudyFlow');
+              final quote =
+                  snapshot.data ??
+                  const Quote(
+                    text: 'Tetap semangat belajar!',
+                    author: 'StudyFlow',
+                  );
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -360,7 +465,7 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _ScheduleCard extends StatelessWidget {
-  final HomeScheduleItem item;
+  final ScheduleModel item;
 
   const _ScheduleCard({required this.item});
 
@@ -369,12 +474,16 @@ class _ScheduleCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    final background = item.color ?? colors.surfaceContainerLow;
+    final background = item.color == 0
+        ? colors.surfaceContainerLow
+        : Color(item.color);
     // Warna teks otomatis menyesuaikan terang/gelapnya kartu
     final isDark =
         ThemeData.estimateBrightnessForColor(background) == Brightness.dark;
     final mainText = isDark ? Colors.white : colors.onSurface;
     final subText = isDark ? Colors.white70 : colors.onSurfaceVariant;
+    final room = item.room.trim();
+    final roomLabel = room.isEmpty ? 'Ruangan belum ditentukan' : room;
 
     return Container(
       width: double.infinity,
@@ -396,15 +505,19 @@ class _ScheduleCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
+              Text(
+                '${item.startTime}–${item.endTime}',
+                style: theme.textTheme.bodyMedium?.copyWith(color: subText),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '${item.startTime}–${item.endTime}',
+                  roomLabel,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(color: subText),
                 ),
-              ),
-              Text(
-                item.room,
-                style: theme.textTheme.bodyMedium?.copyWith(color: subText),
               ),
             ],
           ),
@@ -415,10 +528,17 @@ class _ScheduleCard extends StatelessWidget {
 }
 
 class _TaskCard extends StatelessWidget {
-  final HomeTaskItem item;
+  final TaskModel item;
+  final DateTime now;
+  final bool isBusy;
   final ValueChanged<bool?> onChanged;
 
-  const _TaskCard({required this.item, required this.onChanged});
+  const _TaskCard({
+    required this.item,
+    required this.now,
+    required this.isBusy,
+    required this.onChanged,
+  });
 
   static const List<String> _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
@@ -427,7 +547,6 @@ class _TaskCard extends StatelessWidget {
 
   /// Contoh hasil: "Hari ini, 23.59", "Besok, 10.00", "12 Mei, 23.59"
   String _formatDeadline(DateTime d) {
-    final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(d.year, d.month, d.day);
     final diff = target.difference(today).inDays;
@@ -453,7 +572,8 @@ class _TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isOverdue = !item.isDone && item.deadline.isBefore(DateTime.now());
+    final isOverdue = !item.isDone && item.deadline.isBefore(now);
+    final subject = item.subject.trim();
 
     return Container(
       width: double.infinity,
@@ -466,7 +586,7 @@ class _TaskCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Checkbox(value: item.isDone, onChanged: onChanged),
+          Checkbox(value: item.isDone, onChanged: isBusy ? null : onChanged),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -481,16 +601,18 @@ class _TaskCard extends StatelessWidget {
                       Text(
                         item.title,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          decoration:
-                              item.isDone ? TextDecoration.lineThrough : null,
+                          decoration: item.isDone
+                              ? TextDecoration.lineThrough
+                              : null,
                         ),
                       ),
-                      Text(
-                        '• ${item.subject}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
+                      if (subject.isNotEmpty)
+                        Text(
+                          '• $subject',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -513,6 +635,67 @@ class _TaskCard extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionLoading extends StatelessWidget {
+  const _SectionLoading({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _SectionError({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.error_outline, size: 28, color: colors.error),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
         ],
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -6,37 +8,138 @@ import '../../../core/constants/app_constants.dart';
 import '../../../models/task_model.dart';
 
 class TaskProvider extends ChangeNotifier {
-  TaskProvider({FirebaseFirestore? firestore, FirebaseAuth? auth})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auth = auth ?? FirebaseAuth.instance;
+  TaskProvider({
+    FirebaseFirestore? firestore,
+    FirebaseAuth? auth,
+    @visibleForTesting this._watchRawTasks,
+  }) : _firestoreOverride = firestore,
+       _authOverride = auth;
 
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
+  final FirebaseFirestore? _firestoreOverride;
+  final FirebaseAuth? _authOverride;
+  final Stream<List<TaskModel>> Function(String uid)? _watchRawTasks;
+
+  FirebaseFirestore get _firestore =>
+      _firestoreOverride ?? FirebaseFirestore.instance;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
+
   String? _streamUserId;
   Stream<List<TaskModel>>? _tasksStream;
+  StreamSubscription<List<TaskModel>>? _firestoreSubscription;
+  StreamController<List<TaskModel>>? _broadcastController;
+  List<TaskModel>? _latestTasks;
+  Object? _latestError;
+  StackTrace? _latestErrorStackTrace;
+  bool _hasLatestSnapshot = false;
+  bool _disposed = false;
 
   Stream<List<TaskModel>> tasksFor(String uid) {
     if (uid.isEmpty) {
       throw ArgumentError.value(uid, 'uid', 'UID tidak boleh kosong');
     }
-
-    if (_streamUserId == uid && _tasksStream != null) {
-      return _tasksStream!;
+    if (_disposed) {
+      return const Stream<List<TaskModel>>.empty();
     }
 
-    _streamUserId = uid;
-    _tasksStream = _firestore
+    if (_streamUserId != uid) {
+      _resetStreamState();
+      _streamUserId = uid;
+    }
+
+    _broadcastController ??= StreamController<List<TaskModel>>.broadcast();
+    _ensureFirestoreSubscription(uid);
+
+    return _tasksStream ??= _createReplayStream();
+  }
+
+  Stream<List<TaskModel>> _defaultWatchRawTasks(String uid) {
+    return _firestore
         .collection(AppConstants.usersCollection)
         .doc(uid)
         .collection(AppConstants.tasksCollection)
         .snapshots()
-        .map((snapshot) {
-          final tasks =
-              snapshot.docs.map((doc) => TaskModel.fromFirestore(doc)).toList()
-                ..sort((a, b) => a.deadline.compareTo(b.deadline));
-          return tasks;
-        });
-    return _tasksStream!;
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => TaskModel.fromFirestore(doc))
+              .toList(growable: false),
+        );
+  }
+
+  void _ensureFirestoreSubscription(String uid) {
+    if (_disposed || _firestoreSubscription != null) return;
+    final controller = _broadcastController;
+    if (controller == null || controller.isClosed) return;
+
+    final rawStream = (_watchRawTasks ?? _defaultWatchRawTasks)(uid);
+    _firestoreSubscription = rawStream.listen(
+      (rawTasks) {
+        if (_disposed || _streamUserId != uid || controller.isClosed) {
+          return;
+        }
+        final tasks = List<TaskModel>.of(rawTasks)
+          ..sort((a, b) => a.deadline.compareTo(b.deadline));
+        final immutableTasks = List<TaskModel>.unmodifiable(tasks);
+        _latestTasks = immutableTasks;
+        _latestError = null;
+        _latestErrorStackTrace = null;
+        _hasLatestSnapshot = true;
+        controller.add(immutableTasks);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (_disposed || _streamUserId != uid || controller.isClosed) {
+          return;
+        }
+        _latestTasks = null;
+        _latestError = error;
+        _latestErrorStackTrace = stackTrace;
+        _hasLatestSnapshot = false;
+        controller.addError(error, stackTrace);
+      },
+    );
+  }
+
+  Stream<List<TaskModel>> _createReplayStream() {
+    final targetUid = _streamUserId;
+    final controller = _broadcastController;
+    if (controller == null || controller.isClosed || targetUid == null) {
+      return const Stream<List<TaskModel>>.empty();
+    }
+
+    return Stream<List<TaskModel>>.multi((subscriber) {
+      if (_disposed || controller.isClosed || _streamUserId != targetUid) {
+        subscriber.close();
+        return;
+      }
+
+      if (_hasLatestSnapshot && _latestTasks != null) {
+        subscriber.add(_latestTasks!);
+      } else if (_latestError != null) {
+        subscriber.addError(_latestError!, _latestErrorStackTrace);
+      }
+
+      final subscription = controller.stream.listen(
+        subscriber.add,
+        onError: subscriber.addError,
+        onDone: subscriber.close,
+      );
+      subscriber.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  void _resetStreamState() {
+    _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
+    final controller = _broadcastController;
+    _broadcastController = null;
+    if (controller != null && !controller.isClosed) {
+      controller.close();
+    }
+    _streamUserId = null;
+    _tasksStream = null;
+    _latestTasks = null;
+    _latestError = null;
+    _latestErrorStackTrace = null;
+    _hasLatestSnapshot = false;
   }
 
   Future<void> addTask({
@@ -88,15 +191,34 @@ class TaskProvider extends ChangeNotifier {
   }
 
   void refresh() {
-    _streamUserId = null;
+    if (_disposed) return;
+    _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
     _tasksStream = null;
+    _latestTasks = null;
+    _latestError = null;
+    _latestErrorStackTrace = null;
+    _hasLatestSnapshot = false;
+    if (_streamUserId != null &&
+        _broadcastController != null &&
+        !_broadcastController!.isClosed &&
+        _broadcastController!.hasListener) {
+      _ensureFirestoreSubscription(_streamUserId!);
+    }
     notifyListeners();
   }
 
   /// Dipanggil saat Logout: hentikan penggunaan stream/listener tugas.
   void clear() {
-    _streamUserId = null;
-    _tasksStream = null;
+    if (_disposed) return;
+    _resetStreamState();
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _resetStreamState();
+    super.dispose();
   }
 }

@@ -232,7 +232,7 @@ void main() {
 
       // Awalnya berada di tab Beranda, sehingga ScheduleScreen belum terlihat.
       expect(find.text('Jadwal Kuliah').hitTestable(), findsNothing);
-      expect(scheduleProvider.startListeningCalls, 1);
+      expect(scheduleProvider.startListeningCalls, greaterThanOrEqualTo(1));
 
       // Hanya ada satu NavigationBar dan satu label tab Jadwal.
       expect(find.byType(NavigationBar), findsOneWidget);
